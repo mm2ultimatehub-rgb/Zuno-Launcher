@@ -1,3 +1,3 @@
 # CI build metadata
 
-Current Android compile validation: Compose UI localized dependency resource is patched only in the Gradle transformed cache; app-owned TR/AZ/RU resources remain intact. Compose layout `weight` extension import is removed so RowScope and ColumnScope resolve correctly.
+The current build fixes the malformed Compose UI Turkish dependency Unicode escape in the Gradle transformed cache, without modifying app-owned TR/AZ/RU strings. The invalid Compose `weight` import is removed in the CI working copy.
