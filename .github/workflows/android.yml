@@ -1,36 +1,54 @@
-name: Zuno Launcher Android APK
+name: Android build
 
 on:
   push:
-    branches: [main]
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
   workflow_dispatch:
+    inputs:
+      include_release:
+        description: "Also build the release APK (requires signing secrets for a signed release)"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
+concurrency:
+  group: zuno-launcher-android-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
-    name: Build Android APKs
+    name: Build Android APK
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Restore Android project source
+      - name: Verify and restore Android project
         shell: bash
         run: |
-          mkdir -p "$RUNNER_TEMP/zuno-source"
-          base64 --decode .bootstrap/zuno-launcher-source.zip.b64 > "$RUNNER_TEMP/zuno-launcher-source.zip"
-          unzip -q "$RUNNER_TEMP/zuno-launcher-source.zip" -d "$RUNNER_TEMP/zuno-source"
-          test -f "$RUNNER_TEMP/zuno-source/zuno-launcher/app/build.gradle.kts"
-          echo "ZUNO_SOURCE_DIR=$RUNNER_TEMP/zuno-source/zuno-launcher" >> "$GITHUB_ENV"
+          set -euo pipefail
+          cat .source/part-*.b64 | base64 --decode > "$RUNNER_TEMP/zuno-launcher.tar.zst"
+          echo "838163ccac49a9288e5522bcaaf215d52a3e182d4f402a38ee59c89b27e92bbf  $RUNNER_TEMP/zuno-launcher.tar.zst" | sha256sum --check
+          if ! command -v zstd >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y zstd
+          fi
+          zstd --decompress --force "$RUNNER_TEMP/zuno-launcher.tar.zst" -o "$RUNNER_TEMP/zuno-launcher.tar"
+          tar -xf "$RUNNER_TEMP/zuno-launcher.tar"
+          test -f Zuno-Launcher/app/build.gradle.kts
+          test -f Zuno-Launcher/app/src/main/AndroidManifest.xml
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
-          cache: gradle
 
       - name: Set up Gradle 9.6.0
         uses: gradle/actions/setup-gradle@v6
@@ -40,33 +58,68 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Install Android SDK components
-        run: sdkmanager "platforms;android-37" "build-tools;36.0.0"
+      - name: Install required Android SDK packages
+        run: |
+          sdkmanager --install "platforms;android-37" "build-tools;36.0.0"
+          yes | sdkmanager --licenses >/dev/null || true
 
-      - name: Build debug and release APKs
-        working-directory: ${{ env.ZUNO_SOURCE_DIR }}
-        run: gradle --no-daemon clean assembleDebug assembleRelease
+      - name: Run unit tests and build debug APK
+        working-directory: Zuno-Launcher
+        run: gradle --no-daemon --stacktrace clean testDebugUnitTest assembleDebug
 
-      - name: Verify debug APK and print checksums
+      - name: Prepare release signing key
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.include_release }}
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ZUNO_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ZUNO_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ZUNO_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ZUNO_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/zuno-release.jks"
+            echo "ZUNO_KEYSTORE_PATH=$RUNNER_TEMP/zuno-release.jks" >> "$GITHUB_ENV"
+            echo "ZUNO_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "ZUNO_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "ZUNO_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+            echo "Release signing: configured." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Release signing secrets are incomplete. The release APK will be unsigned; use the debug APK for installation." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Build release APK
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.include_release }}
+        working-directory: Zuno-Launcher
+        run: gradle --no-daemon --stacktrace assembleRelease
+
+      - name: Verify debug APK and print checksum
         shell: bash
         run: |
-          test -n "$(find "$ZUNO_SOURCE_DIR/app/build/outputs/apk/debug" -maxdepth 1 -name '*.apk' -print -quit)"
-          find "$ZUNO_SOURCE_DIR/app/build/outputs/apk" -name '*.apk' -print0 | xargs -0 sha256sum
+          set -euo pipefail
+          test -s Zuno-Launcher/app/build/outputs/apk/debug/app-debug.apk
+          ls -lh Zuno-Launcher/app/build/outputs/apk/debug/*.apk
+          sha256sum Zuno-Launcher/app/build/outputs/apk/debug/*.apk
           {
-            echo "## Zuno Launcher APK build"
-            echo ""
-            echo "APK files were built successfully. Download the `zuno-launcher-${{ github.run_number }}` artifact below."
-            echo ""
-            echo "- Debug APK: signed with the temporary Android debug key; use this for device testing."
-            echo "- Release APK: unsigned unless the release keystore secrets are configured in the source project workflow."
+            echo "## Zuno Launcher APK"
+            echo "- Debug APK: build succeeded"
+            echo "- Package ID: `com.mm2vault.zunolauncher.debug`"
+            echo "- Version: `0.1.0-debug`"
+            echo "- Download: use the **zuno-launcher-debug** artifact"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload APK artifacts
+      - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: zuno-launcher-${{ github.run_number }}
-          path: |
-            ${{ env.ZUNO_SOURCE_DIR }}/app/build/outputs/apk/debug/*.apk
-            ${{ env.ZUNO_SOURCE_DIR }}/app/build/outputs/apk/release/*.apk
+          name: zuno-launcher-debug
+          path: Zuno-Launcher/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload release APK
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.include_release }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: zuno-launcher-release
+          path: Zuno-Launcher/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14
