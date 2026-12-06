@@ -606,6 +606,7 @@ private fun AppIconImage(app: LauncherApp, modifier: Modifier = Modifier, motion
             }.getOrNull()
         }
     }
+    val loadedImage = image
     val transition = rememberInfiniteTransition(label = "appIconIdle")
     val idleScale by transition.animateFloat(
         initialValue = 1f,
@@ -628,9 +629,9 @@ private fun AppIconImage(app: LauncherApp, modifier: Modifier = Modifier, motion
             .border(0.8.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(21.dp)),
         contentAlignment = Alignment.Center
     ) {
-        if (image != null) {
+        if (loadedImage != null) {
             androidx.compose.foundation.Image(
-                bitmap = image,
+                bitmap = loadedImage,
                 contentDescription = app.label,
                 modifier = Modifier.fillMaxSize().padding(2.dp).clip(RoundedCornerShape(18.dp))
             )
