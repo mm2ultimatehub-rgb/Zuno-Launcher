@@ -29,6 +29,8 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -813,10 +815,16 @@ private fun HomePage(
         ) {
             repeat(pageCount) { index ->
                 val selected = index == pageIndex
+                val indicatorWidth by animateFloatAsState(
+                    targetValue = if (selected) 22f else 7f,
+                    animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
+                    label = "pageIndicatorWidth"
+                )
                 Box(
                     modifier = Modifier
                         .padding(horizontal = 6.dp)
-                        .size(if (selected) 22.dp else 7.dp, 7.dp)
+                        .width(indicatorWidth.dp)
+                        .height(7.dp)
                         .clip(CircleShape)
                         .background(if (selected) accent else Color.White.copy(alpha = 0.22f))
                         .clickable { onPageChange(index) }
@@ -1536,11 +1544,12 @@ private fun ZunoWordmark(accent: Color, motionEnabled: Boolean) {
 
 @Composable
 private fun ZunoBrandMark(accent: Color, motionEnabled: Boolean, modifier: Modifier = Modifier) {
+    val animationSpeed = LocalAnimationSpeed.current
     val transition = rememberInfiniteTransition(label = "brandOrbit")
     val angle by transition.animateFloat(
         initialValue = 0f,
         targetValue = if (motionEnabled) 360f else 0f,
-        animationSpec = infiniteRepeatable(tween(9_000, easing = androidx.compose.animation.core.LinearEasing)),
+        animationSpec = infiniteRepeatable(tween((9_000f / animationSpeed).toInt().coerceAtLeast(900), easing = androidx.compose.animation.core.LinearEasing)),
         label = "brandRotation"
     )
     Canvas(modifier) {
@@ -1571,17 +1580,18 @@ private fun ZunoBrandMark(accent: Color, motionEnabled: Boolean, modifier: Modif
 
 @Composable
 private fun OrbitalClockMark(accent: Color, motionEnabled: Boolean) {
+    val animationSpeed = LocalAnimationSpeed.current
     val transition = rememberInfiniteTransition(label = "clockOrbit")
     val rotation by transition.animateFloat(
         initialValue = 0f,
         targetValue = if (motionEnabled) 360f else 0f,
-        animationSpec = infiniteRepeatable(tween(18_000, easing = androidx.compose.animation.core.LinearEasing)),
+        animationSpec = infiniteRepeatable(tween((18_000f / animationSpeed).toInt().coerceAtLeast(1_200), easing = androidx.compose.animation.core.LinearEasing)),
         label = "clockRotation"
     )
     val pulse by transition.animateFloat(
         initialValue = 0.92f,
         targetValue = if (motionEnabled) 1.06f else 1f,
-        animationSpec = infiniteRepeatable(tween(2_500, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween((2_500f / animationSpeed).toInt().coerceAtLeast(500), easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "clockPulse"
     )
     Canvas(Modifier.size(118.dp).graphicsLayer { scaleX = pulse; scaleY = pulse }) {
@@ -1602,11 +1612,12 @@ private fun OrbitalClockMark(accent: Color, motionEnabled: Boolean) {
 
 @Composable
 private fun AmbientBackground(accent: Color, motionEnabled: Boolean) {
+    val animationSpeed = LocalAnimationSpeed.current
     val transition = rememberInfiniteTransition(label = "ambientFlow")
     val phase by transition.animateFloat(
         initialValue = 0f,
         targetValue = if (motionEnabled) 1f else 0f,
-        animationSpec = infiniteRepeatable(tween(16_000, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween((16_000f / animationSpeed).toInt().coerceAtLeast(1_500), easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "ambientPhase"
     )
     Canvas(Modifier.fillMaxSize()) {
@@ -1773,7 +1784,7 @@ private fun LauncherSettingsSheet(
         }
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 25.dp),
+            modifier = Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 25.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

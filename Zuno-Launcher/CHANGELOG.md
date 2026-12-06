@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.1 — Layout and motion refinement
+
+- Made the expanded settings sheet vertically scrollable on smaller screens.
+- Applied the animation-speed preference to the ambient background, Zuno mark and clock orbit.
+- Added a spring-animated active page indicator.
+
+
 ## 0.11.0 — Soft Liquid visual direction
 
 - Adopted the deep petrol / seafoam palette from the supplied Yumuşak Launcher reference.
