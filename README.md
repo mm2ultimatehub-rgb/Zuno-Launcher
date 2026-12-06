@@ -3,35 +3,44 @@
 Independent Android home-screen launcher built with Kotlin and Jetpack Compose.
 
 - Application ID: `com.mm2vault.zunolauncher`
-- Version: `0.1.0` (`versionCode = 1`)
+- Version: `0.2.0` (`versionCode = 2`)
 - Minimum Android: 8.0 (API 26)
 - Compile SDK: Android 37 (SDK package `android-37.0`)
 - Target SDK: 36
-- UI: custom Liquid Glass surfaces, Canvas-drawn artwork and Compose motion
+- UI: custom Liquid Glass surfaces, Zuno Canvas artwork and animated motion
 
 ## Build APK with GitHub Actions
 
 1. Open **Actions → Android build**.
 2. Choose **Run workflow**.
-3. Leave **include_release** off for the first device test.
-4. Open the successful run and download the **zuno-launcher-debug** artifact.
+3. Leave **include_release** off for a Debug APK test.
+4. Open the successful run and download **zuno-launcher-debug**.
 
-Pushing to `main` also starts a Debug APK build automatically. The debug APK is signed with the standard temporary Android debug key and is intended for first-device testing. It uses the distinct application ID `com.mm2vault.zunolauncher.debug`.
+Pushes to `main` and pull requests run unit tests and create a Debug APK automatically. The workflow also produces a Gradle 9.6.0 wrapper JAR for a complete Android Studio project snapshot.
 
-To build a Release APK as well, run the workflow with `include_release` enabled. Configure all four signing secrets listed below first; otherwise the release APK will be unsigned and cannot be installed as a normal update.
+The debug APK uses the distinct application ID `com.mm2vault.zunolauncher.debug` and is signed with Android's debug key. It is suitable for first installation, not for a trusted release update.
 
-## Source archive
+To build a Release APK, run the workflow with `include_release` enabled and configure the four signing secrets below. Without them the release output is unsigned.
 
-The Android Studio project is stored in `.source/part-*.b64` and verified by the workflow before it is unpacked. The workflow reconstructs the project under `Zuno-Launcher/` before building. Do not edit the encoded chunks manually.
+## Current features
 
-## Local build
+- HOME role integration with normal app-drawer entry.
+- App discovery on a background thread, latest-refresh-wins updates.
+- Search by app label or package name.
+- All apps / Favorites drawer filter.
+- Persistent favorites and icon-size, motion and accent preferences.
+- Asynchronous app icon loading, localized Turkish/Azerbaijani/Russian strings and system locale fallback.
+- Device-aware 12/24-hour clock.
+- Wallpaper picker and native Android 12+ blur-behind fallback.
 
-Requires JDK 17+, Gradle 9.6.0, Android SDK Platform 37.0 and Build Tools 37.0.0. Android SDK Manager publishes API 37 as `platforms;android-37.0`; some AGP versions also need the compatibility directory name `android-37`.
+## Source and local builds
 
-After extracting the source archive:
+The Android Studio project is stored in `.source/part-*.b64`. CI verifies and restores the source archive under `Zuno-Launcher/`. The complete project snapshot is also available as a workflow artifact.
+
+Requirements: JDK 17+, Gradle 9.6.0, Android SDK Platform 37.0 and Build Tools 37.0.0. The project includes the Gradle wrapper JAR.
 
 ```bash
-gradle assembleDebug
+./gradlew assembleDebug
 ```
 
 The APK is written to `app/build/outputs/apk/debug/`.
@@ -44,7 +53,3 @@ Never commit a keystore or passwords. Configure repository secrets:
 - `ZUNO_KEYSTORE_PASSWORD`
 - `ZUNO_KEY_ALIAS`
 - `ZUNO_KEY_PASSWORD`
-
-## First version scope
-
-The initial version provides a real Android HOME activity, package-manager app discovery, app drawer search, favorites, configurable icon size/motion/accent, wallpaper picker and a Liquid Glass UI. Drag-and-drop placement, multiple home pages, folders, widgets and notification dots remain follow-up milestones.
