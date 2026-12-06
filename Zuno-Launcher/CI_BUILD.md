@@ -1,3 +1,3 @@
 # CI build metadata
 
-The Android CI patch uses a safe Turkish string without an unescaped apostrophe in `default_requested`, retains the app's TR/AZ/RU locales, uses stable Compose BOM 2026.06.01 and removes the direct invalid `weight` import from the build copy.
+The workflow now uploads a temporary source snapshot artifact after applying build-only compatibility fixes. This is used for a full source review and will be removed from CI after review.
