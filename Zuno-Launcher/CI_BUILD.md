@@ -1,3 +1,3 @@
 # CI build metadata
 
-The workflow now uploads a temporary source snapshot artifact after applying build-only compatibility fixes. This is used for a full source review and will be removed from CI after review.
+The workflow uploads the restored `Zuno-Launcher/` Android Studio project as `zuno-launcher-source` for source review. It pins Compose to the stable BOM and applies the no-unescaped-apostrophe fix for the Turkish `default_requested` resource.
