@@ -49,6 +49,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -212,11 +213,11 @@ fun ZunoLauncherScreen(
                     ?.filter { it in installed }
                     .orEmpty()
                 val initialPackages = if (legacyFavorites.isNotEmpty()) {
-                    legacyFavorites.take(5)
+                    legacyFavorites.take(HomeWorkspace.MAX_ITEMS_PER_PAGE)
                 } else {
                     apps.asSequence()
                         .filterNot { it.packageName == context.packageName }
-                        .take(5)
+                        .take(HomeWorkspace.MAX_ITEMS_PER_PAGE)
                         .map { it.packageName }
                         .toList()
                 }.map { HomeWorkspace.APP_PREFIX + it }
@@ -379,7 +380,7 @@ private fun HomePage(
     var draggingKey by remember { mutableStateOf<String?>(null) }
     var itemCenters by remember { mutableStateOf<Map<String, Offset>>(emptyMap()) }
     LaunchedEffect(items) {
-        val visibleKeys = items.take(5).mapTo(HashSet()) { it.key }
+        val visibleKeys = items.take(HomeWorkspace.MAX_ITEMS_PER_PAGE).mapTo(HashSet()) { it.key }
         itemCenters = itemCenters.filterKeys { it in visibleKeys }
     }
     var now by remember { mutableStateOf(LocalDateTime.now()) }
@@ -475,7 +476,7 @@ private fun HomePage(
         Spacer(Modifier.height(30.dp))
         SearchSurface(accent = accent, onClick = onOpenDrawer)
 
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = stringResource(R.string.home_page_title, pageIndex + 1, pageCount),
@@ -494,7 +495,7 @@ private fun HomePage(
         Spacer(Modifier.height(18.dp))
         if (items.isEmpty()) {
             GlassSurface(
-                modifier = Modifier.fillMaxWidth().height(118.dp).clickable(onClick = onOpenDrawer),
+                modifier = Modifier.fillMaxWidth().weight(1f).heightIn(min = 118.dp).clickable(onClick = onOpenDrawer),
                 shape = RoundedCornerShape(26.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -509,12 +510,13 @@ private fun HomePage(
                 }
             }
         } else {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 72.dp),
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
-                items.take(5).forEach { item ->
+                gridItems(items, key = { it.key }) { item ->
                     val scale by animateFloatAsState(
                         targetValue = if (draggingKey == item.key) 0.88f else 1f,
                         animationSpec = spring(dampingRatio = 0.66f, stiffness = Spring.StiffnessMedium),
@@ -522,7 +524,7 @@ private fun HomePage(
                     )
                     Box(
                         modifier = Modifier
-                            .weight(1f)
+                            .fillMaxWidth()
                             .onGloballyPositioned { coordinates ->
                                 val center = coordinates.positionInRoot() + Offset(
                                     coordinates.size.width / 2f,
@@ -533,7 +535,7 @@ private fun HomePage(
                             .graphicsLayer { scaleX = scale; scaleY = scale }
                             .pointerInput(item.key, pageIndex, items) {
                                 detectDragGesturesAfterLongPress(
-                                    onDragStart = { _ ->
+                                    onDragStart = {
                                         draggingKey = item.key
                                         dragOffset = Offset.Zero
                                     },
@@ -550,7 +552,7 @@ private fun HomePage(
                                             }
                                             if (nearest != null && nearest.key != item.key) {
                                                 val distance = (nearest.value - destination).getDistance()
-                                                if (distance <= 34.dp.toPx()) {
+                                                if (distance <= 52.dp.toPx()) {
                                                     onDropOn(item.key, nearest.key)
                                                 } else {
                                                     onReorder(item.key, nearest.key)
@@ -572,7 +574,7 @@ private fun HomePage(
                             AppShortcut(
                                 app = item.app,
                                 accent = accent,
-                                iconSize = (56 * iconScale).dp,
+                                iconSize = (54 * iconScale).dp,
                                 motionEnabled = motionEnabled,
                                 onClick = { onLaunch(item.app) }
                             )
@@ -584,9 +586,6 @@ private fun HomePage(
                             )
                         }
                     }
-                }
-                repeat((5 - items.take(5).size).coerceAtLeast(0)) {
-                    Spacer(Modifier.weight(1f))
                 }
             }
         }

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.0 — Adaptive home workspace
+
+- Replaced the fixed five-icon strip with a responsive, scrollable home-screen grid.
+- Increased each of the three home pages to 12 shortcuts (36 positions total).
+- Kept long-press drag sorting and app-to-app folder creation working across the grid.
+- Preserved existing home-screen layouts and preferences during the upgrade.
+- Added capacity regression tests and corrected the Actions version reporting.
+
+## 0.3.0 — Multi-page workspace and folders
+
+- Added three persistent home pages with swipe and page-indicator navigation.
+- Added drag-to-reorder shortcuts and drag-one-app-onto-another folder creation.
+- Added folder persistence and cleanup when apps are uninstalled.
+
+
 ## 0.2.0 — Performance and app-drawer polish
 
 - Moved installed-app discovery off the main thread and prevented older refreshes from overwriting newer results.

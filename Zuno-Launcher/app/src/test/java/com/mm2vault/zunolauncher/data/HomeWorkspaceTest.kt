@@ -35,11 +35,21 @@ class HomeWorkspaceTest {
     @Test
     fun fullPageDoesNotUnpinAppFromAnotherPage() {
         val pages = listOf(
-            listOf("app:a", "app:b", "app:c", "app:d", "app:e"),
+            (1..HomeWorkspace.MAX_ITEMS_PER_PAGE).map { "app:$it" },
             listOf("app:f"),
             emptyList()
         )
         assertEquals(pages, HomeWorkspace.toggleApp(pages, 0, "f"))
+    }
+
+    @Test
+    fun homePageSupportsTwelveShortcutsAndRejectsTheThirteenth() {
+        val fullPage = (1..HomeWorkspace.MAX_ITEMS_PER_PAGE).map { "app:com.app$it" }
+        val pages = listOf(fullPage, emptyList(), emptyList())
+
+        assertEquals(pages, HomeWorkspace.toggleApp(pages, 0, "com.extra"))
+        val nextPage = HomeWorkspace.toggleApp(pages, 1, "com.extra")
+        assertEquals(listOf("app:com.extra"), nextPage[1])
     }
 
     @Test

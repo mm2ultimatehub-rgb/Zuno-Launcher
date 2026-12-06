@@ -87,7 +87,7 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add Zuno-Launcher
             if ! git diff --cached --quiet; then
-              git commit -m "Add complete Zuno Launcher 0.2.0 Android Studio project"
+              git commit -m "Persist complete Zuno Launcher Android Studio project"
               git push origin HEAD:main
             fi
           else
@@ -157,11 +157,12 @@ jobs:
           test -s Zuno-Launcher/app/build/outputs/apk/debug/app-debug.apk
           ls -lh Zuno-Launcher/app/build/outputs/apk/debug/*.apk
           sha256sum Zuno-Launcher/app/build/outputs/apk/debug/*.apk
+          VERSION_NAME="$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)".*/\1/p' Zuno-Launcher/app/build.gradle.kts | head -n 1)"
           {
             echo "## Zuno Launcher APK"
             echo "- Debug APK: build succeeded"
             echo "- Package ID: `com.mm2vault.zunolauncher.debug`"
-            echo "- Version: `0.2.0-debug`"
+            echo "- Version: `${VERSION_NAME}-debug`"
             echo "- Download: use the **zuno-launcher-debug** artifact"
           } >> "$GITHUB_STEP_SUMMARY"
 

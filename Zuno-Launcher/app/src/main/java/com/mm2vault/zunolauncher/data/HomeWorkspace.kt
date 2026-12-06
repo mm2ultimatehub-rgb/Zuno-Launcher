@@ -11,12 +11,13 @@ data class LauncherFolder(
 
 object HomeWorkspace {
     const val PAGE_COUNT = 3
+    const val MAX_ITEMS_PER_PAGE = 12
     const val APP_PREFIX = "app:"
     const val FOLDER_PREFIX = "folder:"
 
     fun decodePages(encoded: String?, fallbackPackages: List<String>): List<List<String>> {
         if (encoded.isNullOrBlank()) {
-            val initial = fallbackPackages.distinct().take(5).map { APP_PREFIX + it }
+            val initial = fallbackPackages.distinct().take(MAX_ITEMS_PER_PAGE).map { APP_PREFIX + it }
             return List(PAGE_COUNT) { index -> if (index == 0) initial else emptyList() }
         }
         val pageParts = encoded.split(';')
@@ -28,13 +29,13 @@ object HomeWorkspace {
                     token.startsWith(APP_PREFIX) || token.startsWith(FOLDER_PREFIX)
                 }
                 .distinct()
-                .take(5)
+                .take(MAX_ITEMS_PER_PAGE)
         }
     }
 
     fun encodePages(pages: List<List<String>>): String =
         List(PAGE_COUNT) { index ->
-            pages.getOrNull(index).orEmpty().distinct().take(5).joinToString(",")
+            pages.getOrNull(index).orEmpty().distinct().take(MAX_ITEMS_PER_PAGE).joinToString(",")
         }.joinToString(";")
 
     fun decodeFolders(encoded: String?): List<LauncherFolder> {
@@ -76,11 +77,11 @@ object HomeWorkspace {
         val mutable = normalizedPages(pages).map { it.toMutableList() }
         if (pageIndex !in 0 until PAGE_COUNT) return mutable.map { it.toList() }
         val alreadyOnCurrent = token in mutable[pageIndex]
-        if (!alreadyOnCurrent && mutable[pageIndex].size >= 5) {
+        if (!alreadyOnCurrent && mutable[pageIndex].size >= MAX_ITEMS_PER_PAGE) {
             return mutable.map { it.toList() }
         }
         mutable.forEach { it.remove(token) }
-        if (!alreadyOnCurrent && mutable[pageIndex].size < 5) mutable[pageIndex].add(token)
+        if (!alreadyOnCurrent && mutable[pageIndex].size < MAX_ITEMS_PER_PAGE) mutable[pageIndex].add(token)
         return mutable.map { it.toList() }
     }
 
