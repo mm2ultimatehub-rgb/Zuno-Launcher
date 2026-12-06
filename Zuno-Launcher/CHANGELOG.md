@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.0 — Favorite app dock
+
+- Added a compact dock with up to three live favorite-app shortcuts.
+- Favorite dock shortcuts update automatically when favorites or hidden-app settings change.
+- Kept app drawer and launcher settings one tap away; wallpaper remains available in settings.
+
+
 ## 0.9.0 — Adaptive layout and app drawer controls
 
 - Fixed the Turkish `hide_app` string that blocked Android resource compilation.

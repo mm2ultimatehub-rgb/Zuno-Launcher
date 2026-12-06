@@ -255,6 +255,13 @@ fun ZunoLauncherScreen(
     val visibleApps = remember(apps, hiddenPackages) {
         filterVisibleLauncherApps(apps, hiddenPackages)
     }
+    val dockApps = remember(favorites, appsByPackage, hiddenPackages) {
+        val selected = favorites.asSequence()
+            .filterNot { it in hiddenPackages }
+            .mapNotNull { appsByPackage[it] }
+            .toList()
+        sortLauncherApps(selected).take(3)
+    }
     val homeItems = remember(homePages, homeFolders, appsByPackage, currentHomePage, hiddenPackages) {
         HomeWorkspace.entriesForPage(homePages, currentHomePage).mapNotNull { token ->
             if (token.startsWith(HomeWorkspace.APP_PREFIX)) {
@@ -355,6 +362,7 @@ fun ZunoLauncherScreen(
             } else {
                 HomePage(
                     items = homeItems,
+                    dockApps = dockApps,
                     pageIndex = currentHomePage,
                     pageCount = HomeWorkspace.PAGE_COUNT,
                     accent = accent,
@@ -489,6 +497,7 @@ fun ZunoLauncherScreen(
 @Composable
 private fun HomePage(
     items: List<HomeShortcut>,
+    dockApps: List<LauncherApp>,
     pageIndex: Int,
     pageCount: Int,
     accent: Color,
@@ -744,12 +753,16 @@ private fun HomePage(
             contentAlignment = Alignment.Center
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 25.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                dockApps.forEach { app ->
+                    DockAppAction(app = app, motionEnabled = motionEnabled) {
+                        onLaunch(app)
+                    }
+                }
                 DockAction(Glyph.GRID, accent, stringResource(R.string.all_apps), onOpenDrawer, motionEnabled)
-                DockAction(Glyph.WALLPAPER, accent, stringResource(R.string.wallpaper), onChooseWallpaper, motionEnabled)
                 DockAction(Glyph.SETTINGS, accent, stringResource(R.string.open_settings), onOpenSettings, motionEnabled)
             }
         }
@@ -1197,6 +1210,29 @@ private fun AppIconImage(app: LauncherApp, modifier: Modifier = Modifier, motion
         } else {
             Text(app.label.take(1).uppercase(), color = SoftWhite, fontSize = 25.sp, fontWeight = FontWeight.SemiBold)
         }
+    }
+}
+
+@Composable
+private fun DockAppAction(
+    app: LauncherApp,
+    motionEnabled: Boolean,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier.width(48.dp).clickable(onClick = onClick).padding(vertical = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        AppIconImage(app, Modifier.size(34.dp), motionEnabled)
+        Spacer(Modifier.height(3.dp))
+        Text(
+            text = app.label,
+            color = Muted,
+            fontSize = 8.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
     }
 }
 
