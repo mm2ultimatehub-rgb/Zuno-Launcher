@@ -76,6 +76,9 @@ object HomeWorkspace {
         val mutable = normalizedPages(pages).map { it.toMutableList() }
         if (pageIndex !in 0 until PAGE_COUNT) return mutable.map { it.toList() }
         val alreadyOnCurrent = token in mutable[pageIndex]
+        if (!alreadyOnCurrent && mutable[pageIndex].size >= 5) {
+            return mutable.map { it.toList() }
+        }
         mutable.forEach { it.remove(token) }
         if (!alreadyOnCurrent && mutable[pageIndex].size < 5) mutable[pageIndex].add(token)
         return mutable.map { it.toList() }
