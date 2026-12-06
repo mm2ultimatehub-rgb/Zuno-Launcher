@@ -1,3 +1,3 @@
 # CI build metadata
 
-Android CI now rewrites the source archive's alpha Compose BOM 2026.07.00 to the stable 2026.06.01 BOM and removes the invalid direct `Modifier.weight` import in the build copy. No Gradle cache mutation is used.
+The Android CI patch uses a safe Turkish string without an unescaped apostrophe in `default_requested`, retains the app's TR/AZ/RU locales, uses stable Compose BOM 2026.06.01 and removes the direct invalid `weight` import from the build copy.
