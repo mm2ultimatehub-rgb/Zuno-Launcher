@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.12.0 — Unified soft-liquid surfaces
+
+- Applied the petrol-glass and seafoam liquid treatment to the app drawer, its filter controls and app tiles.
+- Reworked folder previews and folder contents into matching glass surfaces.
+- Restyled folder app removal affordances to match launcher controls.
+- Added subtle accent light and a restrained liquid wave to shared glass cards.
+- Replaced default Material filter chips with matching soft segmented controls.
+
+
 ## 0.11.1 — Layout and motion refinement
 
 - Made the expanded settings sheet vertically scrollable on smaller screens.

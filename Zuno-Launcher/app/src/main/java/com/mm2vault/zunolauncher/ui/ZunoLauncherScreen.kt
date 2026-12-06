@@ -65,7 +65,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
@@ -1019,6 +1018,42 @@ private fun SearchSurface(accent: Color, onClick: () -> Unit) {
 }
 
 @Composable
+private fun SoftChoiceChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
+) {
+    val accent = LocalLauncherAccent.current
+    val chipShape = RoundedCornerShape(999.dp)
+    Box(
+        modifier = modifier
+            .clip(chipShape)
+            .background(
+                if (selected) Brush.linearGradient(listOf(accent, accent.copy(alpha = 0.86f)))
+                else Brush.linearGradient(listOf(Color.White.copy(alpha = 0.065f), Color.White.copy(alpha = 0.025f)))
+            )
+            .border(
+                1.dp,
+                if (selected) Color.White.copy(alpha = 0.34f) else Color.White.copy(alpha = 0.09f),
+                chipShape
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = if (compact) 10.dp else 14.dp, vertical = if (compact) 6.dp else 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            color = if (selected) Color(0xFF0B292A) else SoftWhite,
+            fontSize = if (compact) 9.sp else 10.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
 private fun AppDrawer(
     apps: List<LauncherApp>,
     favorites: Set<String>,
@@ -1063,30 +1098,27 @@ private fun AppDrawer(
         Spacer(Modifier.height(20.dp))
         DrawerSearchField(value = query, accent = accent, onValueChange = onQueryChange)
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            FilterChip(
-                selected = !favoritesOnly,
-                onClick = { favoritesOnly = false },
-                label = { Text(stringResource(R.string.all_apps), fontSize = 11.sp) }
-            )
-            FilterChip(
-                selected = favoritesOnly,
-                onClick = { favoritesOnly = true },
-                label = { Text(stringResource(R.string.favorites), fontSize = 11.sp) }
-            )
+        GlassSurface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SoftChoiceChip(stringResource(R.string.all_apps), !favoritesOnly, { favoritesOnly = false })
+                SoftChoiceChip(stringResource(R.string.favorites), favoritesOnly, { favoritesOnly = true })
+            }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Text(stringResource(R.string.sort_apps), color = Muted, fontSize = 10.sp)
-            FilterChip(
-                selected = !sortDescending,
-                onClick = { onSortDescendingChange(false) },
-                label = { Text(stringResource(R.string.sort_a_z), fontSize = 10.sp) }
-            )
-            FilterChip(
-                selected = sortDescending,
-                onClick = { onSortDescendingChange(true) },
-                label = { Text(stringResource(R.string.sort_z_a), fontSize = 10.sp) }
-            )
+            SoftChoiceChip(stringResource(R.string.sort_a_z), !sortDescending, { onSortDescendingChange(false) }, compact = true)
+            SoftChoiceChip(stringResource(R.string.sort_z_a), sortDescending, { onSortDescendingChange(true) }, compact = true)
         }
         Spacer(Modifier.height(12.dp))
         if (filtered.isEmpty()) {
@@ -1153,16 +1185,23 @@ private fun AppDrawerItem(
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
+    val tileShape = RoundedCornerShape(22.dp)
     Column(
-        modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(tileShape)
+            .background(Brush.linearGradient(listOf(Color(0xB21C3436), Color(0x78121F21))))
+            .border(1.dp, Color.White.copy(alpha = 0.075f), tileShape)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .padding(horizontal = 3.dp, vertical = 11.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box {
-            AppIconImage(app, Modifier.size(54.dp), motionEnabled)
+            AppIconImage(app, Modifier.size(56.dp), motionEnabled)
             if (isPinned) {
                 Box(
                     modifier = Modifier.align(Alignment.BottomEnd).size(15.dp)
-                        .clip(CircleShape).background(accent).border(2.dp, Night, CircleShape),
+                        .clip(CircleShape).background(accent).border(2.dp, Color(0xFF102023), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Canvas(Modifier.size(7.dp)) {
@@ -1220,27 +1259,44 @@ private fun FolderShortcut(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        val folderShape = RoundedCornerShape(21.dp)
         Box(
             modifier = Modifier
-                .size(56.dp)
-                .clip(RoundedCornerShape(19.dp))
-                .background(
-                    Brush.linearGradient(
-                        listOf(accent.copy(alpha = 0.24f), Color(0xFF202B3A), Color(0xCC111B29))
-                    )
-                )
-                .border(1.dp, Color.White.copy(alpha = 0.17f), RoundedCornerShape(19.dp)),
+                .size(58.dp)
+                .shadow(12.dp, folderShape, clip = false)
+                .clip(folderShape)
+                .background(Brush.linearGradient(listOf(Color(0xFF1A383A), Color(0xFF102426), Color(0xFF0D1B1D))))
+                .border(1.dp, accent.copy(alpha = 0.27f), folderShape),
             contentAlignment = Alignment.Center
         ) {
+            Canvas(Modifier.fillMaxSize()) {
+                val base = size.height * 0.72f
+                val wave = Path().apply {
+                    moveTo(0f, size.height)
+                    lineTo(0f, base)
+                    for (step in 0..20) {
+                        val u = step / 20f
+                        lineTo(size.width * u, base + kotlin.math.sin(u * Math.PI * 2.0).toFloat() * size.height * 0.025f)
+                    }
+                    lineTo(size.width, size.height)
+                    close()
+                }
+                drawPath(wave, accent.copy(alpha = 0.15f))
+                drawCircle(
+                    Brush.radialGradient(listOf(accent.copy(alpha = 0.19f), Color.Transparent)),
+                    radius = size.minDimension * 0.52f,
+                    center = Offset(size.width * 0.8f, size.height * 0.16f)
+                )
+            }
             Column(
-                modifier = Modifier.padding(10.dp),
+                modifier = Modifier.padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    repeat(2) { Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(accent.copy(alpha = 0.9f))) }
+                    repeat(2) { Box(Modifier.size(10.dp).clip(RoundedCornerShape(4.dp)).background(accent.copy(alpha = 0.92f))) }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    repeat(2) { Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = 0.64f))) }
+                    repeat(2) { Box(Modifier.size(10.dp).clip(RoundedCornerShape(4.dp)).background(Color.White.copy(alpha = 0.72f))) }
                 }
             }
         }
@@ -1283,8 +1339,8 @@ private fun FolderContentsSheet(
         }
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            modifier = Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp).padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(15.dp)
         ) {
             if (editingName) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1310,15 +1366,23 @@ private fun FolderContentsSheet(
                     }) { Text(stringResource(R.string.cancel), color = Muted) }
                 }
             } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(folder.name, color = SoftWhite, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
-                        Text(stringResource(R.string.folder_apps_count, apps.size), color = Muted, fontSize = 10.sp)
+                GlassSurface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(folder.name, color = SoftWhite, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.folder_apps_count, apps.size), color = Muted, fontSize = 10.sp)
+                        }
+                        SoftChoiceChip(stringResource(R.string.folder_rename), false, {
+                            nameDraft = folder.name
+                            editingName = true
+                        }, compact = true)
                     }
-                    TextButton(onClick = {
-                        nameDraft = folder.name
-                        editingName = true
-                    }) { Text(stringResource(R.string.folder_rename), color = accent) }
                 }
             }
 
@@ -1358,27 +1422,33 @@ private fun FolderAppTile(
 ) {
     val removeLabel = stringResource(R.string.remove_from_folder)
     Box(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onLaunch).padding(vertical = 3.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+        val tileShape = RoundedCornerShape(22.dp)
+        GlassSurface(
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp).clickable(onClick = onLaunch),
+            shape = tileShape
         ) {
-            AppIconImage(app, Modifier.size(54.dp), motionEnabled)
-            Spacer(Modifier.height(7.dp))
-            Text(
-                text = app.label,
-                color = SoftWhite.copy(alpha = 0.94f),
-                fontSize = 10.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center
-            )
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                AppIconImage(app, Modifier.size(54.dp), motionEnabled)
+                Spacer(Modifier.height(7.dp))
+                Text(
+                    text = app.label,
+                    color = SoftWhite.copy(alpha = 0.94f),
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center
+                )
+            }
         }
         Box(
             modifier = Modifier.align(Alignment.TopEnd)
                 .size(22.dp)
                 .clip(CircleShape)
-                .background(Color(0xFF542A36))
-                .border(1.dp, Color.White.copy(alpha = 0.2f), CircleShape)
+                .background(Color(0xFF234346))
+                .border(1.dp, Color.White.copy(alpha = 0.20f), CircleShape)
                 .clickable(onClick = onRemove)
                 .semantics { contentDescription = removeLabel },
             contentAlignment = Alignment.Center
@@ -1729,6 +1799,9 @@ private fun GlassSurface(
     contentAlignment: Alignment = Alignment.Center,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val accent = LocalLauncherAccent.current
+    val liquidStyle = LocalLiquidStyle.current
+    val waveStrength = LocalWaveStrength.current
     Box(
         modifier = modifier
             .shadow(22.dp, shape, clip = false)
@@ -1743,9 +1816,39 @@ private fun GlassSurface(
                 brush = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.24f), Color.White.copy(alpha = 0.025f), Color.White.copy(alpha = 0.11f))),
                 shape = shape
             ),
-        contentAlignment = contentAlignment,
-        content = content
-    )
+        contentAlignment = contentAlignment
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            drawCircle(
+                Brush.radialGradient(
+                    listOf(accent.copy(alpha = 0.10f), Color.Transparent),
+                    center = Offset(size.width * 0.92f, size.height * 0.08f),
+                    radius = size.maxDimension * 0.72f
+                ),
+                radius = size.maxDimension * 0.72f,
+                center = Offset(size.width * 0.92f, size.height * 0.08f)
+            )
+            if (liquidStyle && waveStrength > 0.01f) {
+                val baseY = size.height * 0.88f
+                val amplitude = size.height * 0.022f * waveStrength
+                val wave = Path().apply {
+                    moveTo(0f, size.height)
+                    lineTo(0f, baseY)
+                    for (step in 0..24) {
+                        val u = step / 24f
+                        lineTo(
+                            size.width * u,
+                            baseY + kotlin.math.sin(u * Math.PI * 2.0).toFloat() * amplitude
+                        )
+                    }
+                    lineTo(size.width, size.height)
+                    close()
+                }
+                drawPath(wave, accent.copy(alpha = 0.055f))
+            }
+        }
+        content()
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1804,16 +1907,8 @@ private fun LauncherSettingsSheet(
             Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text(stringResource(R.string.visual_style), color = SoftWhite, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = liquidStyle,
-                        onClick = { onLiquidStyleChange(true) },
-                        label = { Text(stringResource(R.string.liquid_style), fontSize = 11.sp) }
-                    )
-                    FilterChip(
-                        selected = !liquidStyle,
-                        onClick = { onLiquidStyleChange(false) },
-                        label = { Text(stringResource(R.string.flat_style), fontSize = 11.sp) }
-                    )
+                    SoftChoiceChip(stringResource(R.string.liquid_style), liquidStyle, { onLiquidStyleChange(true) })
+                    SoftChoiceChip(stringResource(R.string.flat_style), !liquidStyle, { onLiquidStyleChange(false) })
                 }
             }
 
@@ -1837,11 +1932,12 @@ private fun LauncherSettingsSheet(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     gridItems(shapeOptions, key = { it.first }) { option ->
-                        FilterChip(
+                        SoftChoiceChip(
+                            label = stringResource(option.second),
                             selected = iconShape == option.first,
                             onClick = { onIconShapeChange(option.first) },
-                            label = { Text(stringResource(option.second), fontSize = 9.sp, maxLines = 1) },
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            compact = true
                         )
                     }
                 }
@@ -1869,10 +1965,11 @@ private fun LauncherSettingsSheet(
                 Text(stringResource(R.string.home_grid), color = SoftWhite, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     (3..5).forEach { columns ->
-                        FilterChip(
+                        SoftChoiceChip(
+                            label = stringResource(R.string.columns_count, columns),
                             selected = homeGridColumns == columns,
                             onClick = { onHomeGridColumnsChange(columns) },
-                            label = { Text(stringResource(R.string.columns_count, columns), fontSize = 10.sp) }
+                            compact = true
                         )
                     }
                 }
