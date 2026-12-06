@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.7.0 — Smart folder interactions
+
+- Added drag-to-folder to move apps into existing folders.
+- Added folder-to-folder merging while preserving all app shortcuts.
+- Added folder-to-app merging, creating a new combined folder.
+- Added regression tests for each folder drop interaction.
+
+## 0.5.0 — Folder management
+
+- Added folder renaming with a 24-character limit.
+- Added per-app removal from folders and automatic folder dissolution when only one app remains.
+- Added a remove-folder action that never uninstalls the apps inside it.
+- Added localized folder management controls.
+
+
 ## 0.6.0 — Hidden app management
 
 - Added a settings screen to hide and restore installed apps inside Zuno Launcher.

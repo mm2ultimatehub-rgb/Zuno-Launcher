@@ -142,6 +142,83 @@ object HomeWorkspace {
     }
 
 
+    fun dropIntoFolder(
+        pages: List<List<String>>,
+        folders: List<LauncherFolder>,
+        pageIndex: Int,
+        draggedToken: String,
+        targetFolderId: String
+    ): Pair<List<List<String>>, List<LauncherFolder>> {
+        val mutable = normalizedPages(pages).map { it.toMutableList() }
+        if (pageIndex !in 0 until PAGE_COUNT) return mutable.map { it.toList() } to folders
+        val page = mutable[pageIndex]
+        val targetToken = FOLDER_PREFIX + targetFolderId
+        if (draggedToken == targetToken) return mutable.map { it.toList() } to folders
+
+        val targetFolder = folders.firstOrNull { it.id == targetFolderId }
+            ?: return mutable.map { it.toList() } to folders
+        if (targetToken !in page || draggedToken !in page) return mutable.map { it.toList() } to folders
+
+        val incomingPackages = when {
+            draggedToken.startsWith(APP_PREFIX) -> listOf(draggedToken.removePrefix(APP_PREFIX))
+            draggedToken.startsWith(FOLDER_PREFIX) -> {
+                val sourceId = draggedToken.removePrefix(FOLDER_PREFIX)
+                if (sourceId == targetFolderId) return mutable.map { it.toList() } to folders
+                folders.firstOrNull { it.id == sourceId }?.packageNames.orEmpty()
+            }
+            else -> emptyList()
+        }
+        if (incomingPackages.isEmpty()) return mutable.map { it.toList() } to folders
+
+        page.remove(draggedToken)
+        val updatedFolders = folders.map { folder ->
+            if (folder.id == targetFolderId) {
+                folder.copy(packageNames = (folder.packageNames + incomingPackages).distinct())
+            } else {
+                folder
+            }
+        }.filterNot { folder ->
+            draggedToken == FOLDER_PREFIX + folder.id
+        }
+        return mutable.map { it.toList() } to updatedFolders
+    }
+
+    fun dropFolderOnApp(
+        pages: List<List<String>>,
+        folders: List<LauncherFolder>,
+        pageIndex: Int,
+        draggedFolderId: String,
+        targetAppToken: String,
+        newFolderId: String,
+        folderName: String
+    ): Pair<List<List<String>>, List<LauncherFolder>> {
+        val mutable = normalizedPages(pages).map { it.toMutableList() }
+        if (pageIndex !in 0 until PAGE_COUNT) return mutable.map { it.toList() } to folders
+        val page = mutable[pageIndex]
+        val draggedToken = FOLDER_PREFIX + draggedFolderId
+        if (draggedToken !in page || targetAppToken !in page || !targetAppToken.startsWith(APP_PREFIX)) {
+            return mutable.map { it.toList() } to folders
+        }
+        val sourceFolder = folders.firstOrNull { it.id == draggedFolderId }
+            ?: return mutable.map { it.toList() } to folders
+        val targetPackage = targetAppToken.removePrefix(APP_PREFIX)
+        if (targetPackage in sourceFolder.packageNames) return mutable.map { it.toList() } to folders
+
+        val sourceIndex = page.indexOf(draggedToken)
+        val targetIndex = page.indexOf(targetAppToken)
+        page.removeAt(sourceIndex)
+        val adjustedTargetIndex = if (sourceIndex < targetIndex) targetIndex - 1 else targetIndex
+        page[adjustedTargetIndex] = FOLDER_PREFIX + newFolderId
+
+        val mergedFolder = LauncherFolder(
+            id = newFolderId,
+            name = folderName,
+            packageNames = (sourceFolder.packageNames + targetPackage).distinct()
+        )
+        val updatedFolders = folders.filterNot { it.id == draggedFolderId } + mergedFolder
+        return mutable.map { it.toList() } to updatedFolders
+    }
+
     fun renameFolder(folders: List<LauncherFolder>, folderId: String, newName: String): List<LauncherFolder> {
         val normalizedName = newName.trim().take(24)
         if (normalizedName.isBlank()) return folders

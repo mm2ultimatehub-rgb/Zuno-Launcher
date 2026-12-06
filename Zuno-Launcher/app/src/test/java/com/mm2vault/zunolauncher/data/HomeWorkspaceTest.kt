@@ -53,6 +53,43 @@ class HomeWorkspaceTest {
     }
 
     @Test
+    fun appCanBeDroppedIntoAnExistingFolder() {
+        val pages = listOf(listOf("app:extra", "folder:games"), emptyList(), emptyList())
+        val folders = listOf(LauncherFolder("games", "Games", listOf("a", "b")))
+        val result = HomeWorkspace.dropIntoFolder(pages, folders, 0, "app:extra", "games")
+
+        assertEquals(listOf("folder:games"), result.first[0])
+        assertEquals(listOf("a", "b", "extra"), result.second.single().packageNames)
+    }
+
+    @Test
+    fun droppingFolderOntoFolderMergesContentsAndRemovesSourceFolder() {
+        val pages = listOf(listOf("folder:games", "folder:media"), emptyList(), emptyList())
+        val folders = listOf(
+            LauncherFolder("games", "Games", listOf("a", "b")),
+            LauncherFolder("media", "Media", listOf("c", "d"))
+        )
+        val result = HomeWorkspace.dropIntoFolder(pages, folders, 0, "folder:media", "games")
+
+        assertEquals(listOf("folder:games"), result.first[0])
+        assertEquals(listOf("a", "b", "c", "d"), result.second.single().packageNames)
+        assertEquals("games", result.second.single().id)
+    }
+
+    @Test
+    fun droppingFolderOntoAppCreatesCombinedFolder() {
+        val pages = listOf(listOf("folder:games", "app:mail", "app:other"), emptyList(), emptyList())
+        val folders = listOf(LauncherFolder("games", "Games", listOf("a", "b")))
+        val result = HomeWorkspace.dropFolderOnApp(
+            pages, folders, 0, "games", "app:mail", "combined", "Folder"
+        )
+
+        assertEquals(listOf("folder:combined", "app:other"), result.first[0])
+        assertEquals(listOf("a", "b", "mail"), result.second.single().packageNames)
+        assertEquals("combined", result.second.single().id)
+    }
+
+    @Test
     fun folderCanBeRenamedAndNameIsTrimmed() {
         val folders = listOf(LauncherFolder("games", "Folder", listOf("a", "b")))
         assertEquals("My Games", HomeWorkspace.renameFolder(folders, "games", "  My Games  ").single().name)

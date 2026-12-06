@@ -272,15 +272,35 @@ fun ZunoLauncherScreen(
         homePages = HomeWorkspace.toggleApp(homePages, currentHomePage, selected.packageName)
     }
     val dropHomeItem: (String, String) -> Unit = { dragged, target ->
-        val result = HomeWorkspace.dropOnApp(
-            pages = homePages,
-            folders = homeFolders,
-            pageIndex = currentHomePage,
-            draggedToken = dragged,
-            targetToken = target,
-            folderId = java.util.UUID.randomUUID().toString(),
-            folderName = context.getString(R.string.folder)
-        )
+        val folderId = java.util.UUID.randomUUID().toString()
+        val result = when {
+            target.startsWith(HomeWorkspace.FOLDER_PREFIX) -> HomeWorkspace.dropIntoFolder(
+                pages = homePages,
+                folders = homeFolders,
+                pageIndex = currentHomePage,
+                draggedToken = dragged,
+                targetFolderId = target.removePrefix(HomeWorkspace.FOLDER_PREFIX)
+            )
+            dragged.startsWith(HomeWorkspace.FOLDER_PREFIX) && target.startsWith(HomeWorkspace.APP_PREFIX) ->
+                HomeWorkspace.dropFolderOnApp(
+                    pages = homePages,
+                    folders = homeFolders,
+                    pageIndex = currentHomePage,
+                    draggedFolderId = dragged.removePrefix(HomeWorkspace.FOLDER_PREFIX),
+                    targetAppToken = target,
+                    newFolderId = folderId,
+                    folderName = context.getString(R.string.folder)
+                )
+            else -> HomeWorkspace.dropOnApp(
+                pages = homePages,
+                folders = homeFolders,
+                pageIndex = currentHomePage,
+                draggedToken = dragged,
+                targetToken = target,
+                folderId = folderId,
+                folderName = context.getString(R.string.folder)
+            )
+        }
         homePages = result.first
         homeFolders = result.second
     }
