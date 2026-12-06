@@ -60,4 +60,10 @@
     <string name="wave_height">Dalğa hündürlüyü</string>
     <string name="reset_settings">Standartı bərpa et</string>
     <string name="battery_percent">Batareya %1$d%%</string>
+    <string name="home_widgets">Əsas ekran vidcetləri</string>
+    <string name="widget_count">%1$d vidcet</string>
+    <string name="add_widget">Vidcet əlavə et</string>
+    <string name="remove_widget">Vidceti sil</string>
+    <string name="widget_unavailable">Bu vidcet artıq mövcud deyil</string>
+    <string name="widget_management_description">Quraşdırılmış tətbiqlərin vidcetlərini əlavə et</string>
 </resources>

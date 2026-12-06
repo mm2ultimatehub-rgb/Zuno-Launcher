@@ -1,6 +1,8 @@
 package com.mm2vault.zunolauncher
 
 import android.app.role.RoleManager
+import android.appwidget.AppWidgetHost
+import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
 import android.os.Build
@@ -25,6 +27,11 @@ import java.util.concurrent.atomic.AtomicInteger
 
 class MainActivity : ComponentActivity() {
     private var installedApps by mutableStateOf<List<LauncherApp>>(emptyList())
+    private var installedWidgetIds by mutableStateOf<List<Int>>(emptyList())
+    private lateinit var appWidgetHost: AppWidgetHost
+    private lateinit var appWidgetManager: AppWidgetManager
+    private var pendingWidgetId: Int = AppWidgetManager.INVALID_APPWIDGET_ID
+    private var widgetHostListening = false
     private val appRefreshExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "zuno-app-discovery").apply { priority = Thread.NORM_PRIORITY - 1 }
     }
@@ -38,6 +45,14 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         repository = InstalledAppsRepository(this)
+        appWidgetManager = AppWidgetManager.getInstance(this)
+        appWidgetHost = AppWidgetHost(this, WIDGET_HOST_ID)
+        val storedWidgetIds = launcherPreferences.getString(KEY_WIDGET_IDS, null)
+            ?.split(",")
+            ?.mapNotNull { it.toIntOrNull() }
+            .orEmpty()
+        installedWidgetIds = storedWidgetIds.filter { appWidgetManager.getAppWidgetInfo(it) != null }
+        if (installedWidgetIds.size != storedWidgetIds.size) persistWidgetIds()
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
@@ -56,17 +71,34 @@ class MainActivity : ComponentActivity() {
             ZunoLauncherScreen(
                 apps = installedApps,
                 preferences = launcherPreferences,
+                widgetIds = installedWidgetIds,
+                appWidgetHost = appWidgetHost,
+                appWidgetManager = appWidgetManager,
                 onLaunchApp = ::launchApp,
                 onSetDefaultLauncher = ::requestDefaultLauncher,
-                onChooseWallpaper = ::chooseWallpaper
+                onChooseWallpaper = ::chooseWallpaper,
+                onAddWidget = ::requestAddWidget,
+                onRemoveWidget = ::removeWidget
             )
         }
     }
 
     override fun onResume() {
         super.onResume()
+        if (!widgetHostListening) {
+            runCatching { appWidgetHost.startListening() }
+                .onSuccess { widgetHostListening = true }
+        }
         refreshApps()
         configureWindowBlur()
+    }
+
+    override fun onPause() {
+        if (widgetHostListening) {
+            runCatching { appWidgetHost.stopListening() }
+            widgetHostListening = false
+        }
+        super.onPause()
     }
 
     private fun configureWindowBlur() {
@@ -100,9 +132,97 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         refreshGeneration.incrementAndGet()
+        if (widgetHostListening) runCatching { appWidgetHost.stopListening() }
         appRefreshExecutor.shutdownNow()
         mainHandler.removeCallbacksAndMessages(null)
         super.onDestroy()
+    }
+
+    private fun requestAddWidget() {
+        if (pendingWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+            discardWidgetId(pendingWidgetId)
+        }
+        val widgetId = appWidgetHost.allocateAppWidgetId()
+        pendingWidgetId = widgetId
+        val pickIntent = Intent(AppWidgetManager.ACTION_APPWIDGET_PICK).apply {
+            putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+        }
+        runCatching { startActivityForResult(pickIntent, REQUEST_PICK_WIDGET) }
+            .onFailure {
+                discardWidgetId(widgetId)
+                Toast.makeText(this, getString(com.mm2vault.zunolauncher.R.string.add_widget), Toast.LENGTH_SHORT).show()
+            }
+    }
+
+    private fun removeWidget(widgetId: Int) {
+        installedWidgetIds = installedWidgetIds.filterNot { it == widgetId }
+        persistWidgetIds()
+        discardWidgetId(widgetId, removeFromState = false)
+    }
+
+    private fun discardWidgetId(widgetId: Int, removeFromState: Boolean = true) {
+        if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+            runCatching { appWidgetHost.deleteAppWidgetId(widgetId) }
+        }
+        if (removeFromState) {
+            installedWidgetIds = installedWidgetIds.filterNot { it == widgetId }
+            persistWidgetIds()
+        }
+        if (pendingWidgetId == widgetId) pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+    }
+
+    private fun persistWidgetIds() {
+        launcherPreferences.edit()
+            .putString(KEY_WIDGET_IDS, installedWidgetIds.distinct().joinToString(","))
+            .apply()
+    }
+
+    private fun completeWidgetConfiguration(widgetId: Int) {
+        if (appWidgetManager.getAppWidgetInfo(widgetId) != null) {
+            installedWidgetIds = (installedWidgetIds + widgetId).distinct()
+            persistWidgetIds()
+            pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+        } else {
+            discardWidgetId(widgetId)
+        }
+    }
+
+    @Deprecated("Uses the platform widget picker and configuration activities")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        when (requestCode) {
+            REQUEST_PICK_WIDGET -> {
+                val widgetId = data?.getIntExtra(
+                    AppWidgetManager.EXTRA_APPWIDGET_ID,
+                    pendingWidgetId
+                ) ?: pendingWidgetId
+                if (resultCode != RESULT_OK || widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
+                    discardWidgetId(widgetId)
+                    return
+                }
+                pendingWidgetId = widgetId
+                val provider = appWidgetManager.getAppWidgetInfo(widgetId)
+                val configureComponent = provider?.configure
+                if (configureComponent != null) {
+                    val configureIntent = Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE).apply {
+                        component = configureComponent
+                        putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+                    }
+                    runCatching { startActivityForResult(configureIntent, REQUEST_CONFIGURE_WIDGET) }
+                        .onFailure { discardWidgetId(widgetId) }
+                } else {
+                    completeWidgetConfiguration(widgetId)
+                }
+            }
+            REQUEST_CONFIGURE_WIDGET -> {
+                val widgetId = data?.getIntExtra(
+                    AppWidgetManager.EXTRA_APPWIDGET_ID,
+                    pendingWidgetId
+                ) ?: pendingWidgetId
+                if (resultCode == RESULT_OK) completeWidgetConfiguration(widgetId)
+                else discardWidgetId(widgetId)
+            }
+        }
     }
 
     private fun launchApp(app: LauncherApp) {
@@ -149,5 +269,9 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private const val REQUEST_HOME_ROLE = 4107
+        private const val REQUEST_PICK_WIDGET = 4108
+        private const val REQUEST_CONFIGURE_WIDGET = 4109
+        private const val WIDGET_HOST_ID = 0x5A554E4F
+        private const val KEY_WIDGET_IDS = "hosted_app_widget_ids_v1"
     }
 }

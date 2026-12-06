@@ -60,4 +60,10 @@
     <string name="wave_height">Dalga yüksekliği</string>
     <string name="reset_settings">Varsayılana dön</string>
     <string name="battery_percent">Pil %1$d%%</string>
+    <string name="home_widgets">Ana ekran widget’ları</string>
+    <string name="widget_count">%1$d widget</string>
+    <string name="add_widget">Widget ekle</string>
+    <string name="remove_widget">Widget’ı kaldır</string>
+    <string name="widget_unavailable">Bu widget artık kullanılamıyor</string>
+    <string name="widget_management_description">Yüklü uygulamaların widget’larını ekle</string>
 </resources>

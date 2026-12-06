@@ -60,4 +60,10 @@
     <string name="wave_height">Высота волны</string>
     <string name="reset_settings">Сбросить настройки</string>
     <string name="battery_percent">Батарея %1$d%%</string>
+    <string name="home_widgets">Виджеты главного экрана</string>
+    <string name="widget_count">Виджетов: %1$d</string>
+    <string name="add_widget">Добавить виджет</string>
+    <string name="remove_widget">Удалить виджет</string>
+    <string name="widget_unavailable">Этот виджет больше недоступен</string>
+    <string name="widget_management_description">Добавляйте виджеты установленных приложений</string>
 </resources>

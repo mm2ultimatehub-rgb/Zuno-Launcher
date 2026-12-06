@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.13.0 — Native Android widget hosting
+
+- Added an Android `AppWidgetHost` with the system widget picker and provider configuration flow.
+- Persisted hosted widget IDs and restored valid widgets across launcher restarts.
+- Displayed real provider `AppWidgetHostView` content in full-width home-screen cards.
+- Added widget removal and lifecycle-aware host listening.
+- Added localized widget management controls in settings.
+
+
 ## 0.12.0 — Unified soft-liquid surfaces
 
 - Applied the petrol-glass and seafoam liquid treatment to the app drawer, its filter controls and app tiles.

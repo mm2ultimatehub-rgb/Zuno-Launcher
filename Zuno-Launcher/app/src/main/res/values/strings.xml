@@ -60,4 +60,10 @@
     <string name="wave_height">Wave height</string>
     <string name="reset_settings">Reset settings</string>
     <string name="battery_percent">Battery %1$d%%</string>
+    <string name="home_widgets">Home widgets</string>
+    <string name="widget_count">%1$d widgets</string>
+    <string name="add_widget">Add widget</string>
+    <string name="remove_widget">Remove widget</string>
+    <string name="widget_unavailable">This widget is no longer available</string>
+    <string name="widget_management_description">Add widgets provided by installed apps</string>
 </resources>

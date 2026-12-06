@@ -3,6 +3,8 @@
 package com.mm2vault.zunolauncher.ui
 
 import android.content.SharedPreferences
+import android.appwidget.AppWidgetHost
+import android.appwidget.AppWidgetManager
 import android.content.BroadcastReceiver
 import android.content.IntentFilter
 import android.os.BatteryManager
@@ -54,6 +56,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.items as gridItems
@@ -102,6 +105,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
@@ -207,9 +211,14 @@ private data class HomeShortcut(
 fun ZunoLauncherScreen(
     apps: List<LauncherApp>,
     preferences: SharedPreferences,
+    widgetIds: List<Int>,
+    appWidgetHost: AppWidgetHost,
+    appWidgetManager: AppWidgetManager,
     onLaunchApp: (LauncherApp) -> Unit,
     onSetDefaultLauncher: () -> Unit,
-    onChooseWallpaper: () -> Unit
+    onChooseWallpaper: () -> Unit,
+    onAddWidget: () -> Unit,
+    onRemoveWidget: (Int) -> Unit
 ) {
     val context = LocalContext.current
     var drawerOpen by remember { mutableStateOf(false) }
@@ -452,6 +461,11 @@ fun ZunoLauncherScreen(
                 HomePage(
                     items = homeItems,
                     dockApps = dockApps,
+                    widgetIds = widgetIds,
+                    appWidgetHost = appWidgetHost,
+                    appWidgetManager = appWidgetManager,
+                    onAddWidget = onAddWidget,
+                    onRemoveWidget = onRemoveWidget,
                     pageIndex = currentHomePage,
                     pageCount = HomeWorkspace.PAGE_COUNT,
                     accent = accent,
@@ -506,6 +520,8 @@ fun ZunoLauncherScreen(
         if (settingsOpen) {
             LauncherSettingsSheet(
                 iconScale = iconScale,
+                widgetCount = widgetIds.size,
+                onAddWidget = onAddWidget,
                 onIconScaleChange = { iconScale = it },
                 liquidStyle = liquidStyle,
                 onLiquidStyleChange = { liquidStyle = it },
@@ -596,6 +612,11 @@ fun ZunoLauncherScreen(
 private fun HomePage(
     items: List<HomeShortcut>,
     dockApps: List<LauncherApp>,
+    widgetIds: List<Int>,
+    appWidgetHost: AppWidgetHost,
+    appWidgetManager: AppWidgetManager,
+    onAddWidget: () -> Unit,
+    onRemoveWidget: (Int) -> Unit,
     pageIndex: Int,
     pageCount: Int,
     accent: Color,
@@ -733,6 +754,46 @@ private fun HomePage(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
+                if (pageIndex == 0 && widgetIds.isNotEmpty()) {
+                    item(
+                        key = "hosted_widgets_header",
+                        span = { GridItemSpan(maxLineSpan) }
+                    ) {
+                        GlassSurface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(20.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(stringResource(R.string.home_widgets), color = SoftWhite, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(stringResource(R.string.widget_count, widgetIds.size), color = Muted, fontSize = 9.sp)
+                                }
+                                SoftChoiceChip(
+                                    label = stringResource(R.string.add_widget),
+                                    selected = true,
+                                    onClick = onAddWidget,
+                                    compact = true
+                                )
+                            }
+                        }
+                    }
+                    items(
+                        items = widgetIds,
+                        key = { "hosted_widget_$it" },
+                        span = { GridItemSpan(maxLineSpan) }
+                    ) { widgetId ->
+                        NativeWidgetCard(
+                            widgetId = widgetId,
+                            appWidgetHost = appWidgetHost,
+                            appWidgetManager = appWidgetManager,
+                            onRemove = { onRemoveWidget(widgetId) },
+                            modifier = Modifier.fillMaxWidth().height(180.dp)
+                        )
+                    }
+                }
                 gridItems(items, key = { it.key }) { item ->
                     val scale by animateFloatAsState(
                         targetValue = if (draggingKey == item.key) 0.88f else 1f,
@@ -994,6 +1055,65 @@ private fun LiquidClockCard(
                 fontWeight = FontWeight.Light,
                 letterSpacing = (-2.7).sp
             )
+        }
+    }
+}
+
+@Composable
+private fun NativeWidgetCard(
+    widgetId: Int,
+    appWidgetHost: AppWidgetHost,
+    appWidgetManager: AppWidgetManager,
+    onRemove: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val providerInfo = remember(widgetId) { appWidgetManager.getAppWidgetInfo(widgetId) }
+    val accent = LocalLauncherAccent.current
+    val removeDescription = stringResource(R.string.remove_widget)
+    val cardShape = RoundedCornerShape(24.dp)
+    Box(
+        modifier = modifier
+            .shadow(18.dp, cardShape, clip = false)
+            .clip(cardShape)
+            .background(Brush.linearGradient(listOf(Color(0xFF173335), Color(0xFF102123), Color(0xFF0C191B))))
+            .border(1.dp, Color.White.copy(alpha = 0.15f), cardShape)
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            drawCircle(
+                Brush.radialGradient(
+                    listOf(accent.copy(alpha = 0.13f), Color.Transparent),
+                    center = Offset(size.width * 0.92f, size.height * 0.08f),
+                    radius = size.maxDimension * 0.7f
+                ),
+                radius = size.maxDimension * 0.7f,
+                center = Offset(size.width * 0.92f, size.height * 0.08f)
+            )
+        }
+        if (providerInfo != null) {
+            AndroidView(
+                factory = { widgetContext ->
+                    appWidgetHost.createView(widgetContext, widgetId, providerInfo)
+                },
+                modifier = Modifier.fillMaxSize().padding(5.dp)
+            )
+        } else {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(stringResource(R.string.widget_unavailable), color = Muted, fontSize = 12.sp)
+            }
+        }
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(8.dp)
+                .size(28.dp)
+                .clip(CircleShape)
+                .background(Color(0xCC102426))
+                .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape)
+                .clickable(onClick = onRemove)
+                .semantics { contentDescription = removeDescription },
+            contentAlignment = Alignment.Center
+        ) {
+            GlyphIcon(Glyph.CLOSE, SoftWhite, Modifier.size(11.dp))
         }
     }
 }
@@ -1855,6 +1975,8 @@ private fun GlassSurface(
 @Composable
 private fun LauncherSettingsSheet(
     iconScale: Float,
+    widgetCount: Int,
+    onAddWidget: () -> Unit,
     onIconScaleChange: (Float) -> Unit,
     liquidStyle: Boolean,
     onLiquidStyleChange: (Boolean) -> Unit,
@@ -1994,6 +2116,25 @@ private fun LauncherSettingsSheet(
                                 .border(if (index == accentIndex) 2.dp else 0.dp, Color.White, CircleShape)
                                 .clickable { onAccentChange(index) }
                         )
+                    }
+                }
+            }
+
+            GlassSurface(
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onAddWidget),
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(stringResource(R.string.home_widgets), color = SoftWhite, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        Text(stringResource(R.string.widget_management_description), color = Muted, fontSize = 10.sp)
+                    }
+                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(stringResource(R.string.widget_count, widgetCount), color = accent, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.add_widget), color = SoftWhite, fontSize = 10.sp)
                     }
                 }
             }
