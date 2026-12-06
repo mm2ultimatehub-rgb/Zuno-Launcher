@@ -153,6 +153,9 @@ fun ZunoLauncherScreen(
     var motionEnabled by remember { mutableStateOf(preferences.getBoolean(KEY_MOTION, true)) }
     var accentIndex by remember { mutableStateOf(preferences.getInt(KEY_ACCENT, 0).coerceIn(0, Accents.lastIndex)) }
     var currentHomePage by remember { mutableStateOf(preferences.getInt(KEY_CURRENT_HOME_PAGE, 0).coerceIn(0, HomeWorkspace.PAGE_COUNT - 1)) }
+    var workspaceReady by remember {
+        mutableStateOf(!preferences.getString(KEY_HOME_PAGES, null).isNullOrBlank())
+    }
     var homePages by remember {
         mutableStateOf(
             HomeWorkspace.decodePages(
@@ -168,22 +171,12 @@ fun ZunoLauncherScreen(
     val accent by animateColorAsState(Accents[accentIndex], tween(500), label = "zunoAccent")
 
     LaunchedEffect(apps.size) {
-        if (apps.isNotEmpty()) {
-            if (!preferences.contains(KEY_FAVORITES)) {
-                favorites = apps.asSequence()
-                    .filterNot { it.packageName == context.packageName }
-                    .take(5)
-                    .map { it.packageName }
-                    .toSet()
-            }
-            if (!preferences.contains(KEY_HOME_PAGES)) {
-                val initialPackages = apps.asSequence()
-                    .filterNot { it.packageName == context.packageName }
-                    .take(5)
-                    .map { HomeWorkspace.APP_PREFIX + it.packageName }
-                    .toList()
-                homePages = listOf(initialPackages, emptyList(), emptyList())
-            }
+        if (!preferences.contains(KEY_FAVORITES) && apps.isNotEmpty()) {
+            favorites = apps.asSequence()
+                .filterNot { it.packageName == context.packageName }
+                .take(5)
+                .map { it.packageName }
+                .toSet()
         }
     }
     LaunchedEffect(favorites, apps.isNotEmpty()) {
@@ -200,8 +193,10 @@ fun ZunoLauncherScreen(
     LaunchedEffect(accentIndex) {
         preferences.edit().putInt(KEY_ACCENT, accentIndex).apply()
     }
-    LaunchedEffect(homePages) {
-        preferences.edit().putString(KEY_HOME_PAGES, HomeWorkspace.encodePages(homePages)).apply()
+    LaunchedEffect(homePages, workspaceReady) {
+        if (workspaceReady) {
+            preferences.edit().putString(KEY_HOME_PAGES, HomeWorkspace.encodePages(homePages)).apply()
+        }
     }
     LaunchedEffect(homeFolders) {
         preferences.edit().putString(KEY_HOME_FOLDERS, HomeWorkspace.encodeFolders(homeFolders)).apply()
@@ -212,8 +207,18 @@ fun ZunoLauncherScreen(
     LaunchedEffect(apps) {
         if (apps.isNotEmpty()) {
             val installed = apps.mapTo(HashSet()) { it.packageName }
-            homePages = HomeWorkspace.removeMissingApps(homePages, homeFolders, installed)
-            homeFolders = HomeWorkspace.removeMissingFolderApps(homeFolders, installed)
+            if (!workspaceReady) {
+                val initialPackages = apps.asSequence()
+                    .filterNot { it.packageName == context.packageName }
+                    .take(5)
+                    .map { HomeWorkspace.APP_PREFIX + it.packageName }
+                    .toList()
+                homePages = listOf(initialPackages, emptyList(), emptyList())
+                workspaceReady = true
+            } else {
+                homePages = HomeWorkspace.removeMissingApps(homePages, homeFolders, installed)
+                homeFolders = HomeWorkspace.removeMissingFolderApps(homeFolders, installed)
+            }
         }
     }
 
