@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">Zuno Launcher</string>
+    <string name="search_apps">Tətbiqlərdə axtar</string>
+    <string name="all_apps">Bütün tətbiqlər</string>
+    <string name="your_space">SƏNİN MƏKANIN</string>
+    <string name="favorites">Seçilmişlər</string>
+    <string name="open_settings">Launcher tənzimləmələri</string>
+    <string name="settings_title">Təcrübəni fərdiləşdir</string>
+    <string name="icon_size">İkon ölçüsü</string>
+    <string name="motion_effects">Hərəkət effektləri</string>
+    <string name="motion_description">Axıcı keçidlər və animasiyalı qliflər</string>
+    <string name="accent_color">Vurğu rəngi</string>
+    <string name="set_default">Standart launcher et</string>
+    <string name="wallpaper">Divar kağızını dəyiş</string>
+    <string name="close">Bağla</string>
+    <string name="apps_count">%1$d tətbiq</string>
+    <string name="no_apps_found">Tətbiq tapılmadı</string>
+    <string name="hold_to_pin">Sabitləmək və ya çıxarmaq üçün tətbiqin üzərində saxla</string>
+    <string name="default_requested">Sistem pəncərəsindən Zuno Launcher seçimini et</string>
+    <string name="no_favorites_found">Hələ seçilmiş tətbiq yoxdur</string>
+</resources>

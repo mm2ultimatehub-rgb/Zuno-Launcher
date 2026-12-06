@@ -1,0 +1,978 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
+package com.mm2vault.zunolauncher.ui
+
+import android.content.SharedPreferences
+import android.content.ComponentName
+import android.text.format.DateFormat as AndroidDateFormat
+import androidx.activity.compose.BackHandler
+import android.graphics.drawable.Drawable
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.graphics.drawable.toBitmap
+import com.mm2vault.zunolauncher.R
+import com.mm2vault.zunolauncher.data.LauncherApp
+import com.mm2vault.zunolauncher.data.filterLauncherApps
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.cos
+import kotlin.math.sin
+
+private val Night = Color(0xFF070A10)
+private val SoftWhite = Color(0xFFEAF3FA)
+private val Muted = Color(0xFF98A7B9)
+private val Accents = listOf(
+    Color(0xFF78E8FF),
+    Color(0xFFB69AFF),
+    Color(0xFFFF93B7),
+    Color(0xFF9BE6C2)
+)
+
+@Composable
+fun ZunoLauncherScreen(
+    apps: List<LauncherApp>,
+    preferences: SharedPreferences,
+    onLaunchApp: (LauncherApp) -> Unit,
+    onSetDefaultLauncher: () -> Unit,
+    onChooseWallpaper: () -> Unit
+) {
+    val context = LocalContext.current
+    var drawerOpen by remember { mutableStateOf(false) }
+    var settingsOpen by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    BackHandler(enabled = drawerOpen) {
+        drawerOpen = false
+        searchQuery = ""
+    }
+    var favorites by remember {
+        mutableStateOf(preferences.getStringSet(KEY_FAVORITES, null)?.toSet() ?: emptySet())
+    }
+    var iconScale by remember { mutableFloatStateOf(preferences.getFloat(KEY_ICON_SCALE, 1f)) }
+    var motionEnabled by remember { mutableStateOf(preferences.getBoolean(KEY_MOTION, true)) }
+    var accentIndex by remember { mutableStateOf(preferences.getInt(KEY_ACCENT, 0).coerceIn(0, Accents.lastIndex)) }
+    val accent by animateColorAsState(Accents[accentIndex], tween(500), label = "zunoAccent")
+
+    LaunchedEffect(apps.size) {
+        if (!preferences.contains(KEY_FAVORITES) && apps.isNotEmpty()) {
+            favorites = apps.asSequence()
+                .filterNot { it.packageName == context.packageName }
+                .take(5)
+                .map { it.packageName }
+                .toSet()
+        }
+    }
+    LaunchedEffect(favorites, apps.isNotEmpty()) {
+        if (apps.isNotEmpty()) {
+            preferences.edit().putStringSet(KEY_FAVORITES, favorites.toSet()).apply()
+        }
+    }
+    LaunchedEffect(iconScale) {
+        preferences.edit().putFloat(KEY_ICON_SCALE, iconScale).apply()
+    }
+    LaunchedEffect(motionEnabled) {
+        preferences.edit().putBoolean(KEY_MOTION, motionEnabled).apply()
+    }
+    LaunchedEffect(accentIndex) {
+        preferences.edit().putInt(KEY_ACCENT, accentIndex).apply()
+    }
+
+    val pinnedApps = apps.filter { it.packageName in favorites }.take(5)
+    val toggleFavorite: (LauncherApp) -> Unit = { selected ->
+        favorites = if (selected.packageName in favorites) {
+            favorites - selected.packageName
+        } else {
+            favorites + selected.packageName
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize().background(Color.Transparent)) {
+        AmbientBackground(accent = accent, motionEnabled = motionEnabled)
+
+        AnimatedContent(
+            targetState = drawerOpen,
+            transitionSpec = {
+                if (targetState) {
+                    (fadeIn(tween(220)) + slideInVertically(tween(320, easing = FastOutSlowInEasing)) { it / 9 }) togetherWith
+                        (fadeOut(tween(160)) + slideOutVertically(tween(220)) { it / 12 })
+                } else {
+                    (fadeIn(tween(220)) + slideInVertically(tween(280)) { it / 14 }) togetherWith
+                        (fadeOut(tween(140)) + slideOutVertically(tween(220)) { it / 10 })
+                }
+            },
+            label = "launcherPages"
+        ) { showDrawer ->
+            if (showDrawer) {
+                AppDrawer(
+                    apps = apps,
+                    favorites = favorites,
+                    query = searchQuery,
+                    accent = accent,
+                    motionEnabled = motionEnabled,
+                    onQueryChange = { searchQuery = it },
+                    onBack = { drawerOpen = false; searchQuery = "" },
+                    onLaunch = onLaunchApp,
+                    onToggleFavorite = toggleFavorite
+                )
+            } else {
+                HomePage(
+                    apps = pinnedApps,
+                    accent = accent,
+                    iconScale = iconScale,
+                    motionEnabled = motionEnabled,
+                    onOpenDrawer = { searchQuery = ""; drawerOpen = true },
+                    onOpenSettings = { settingsOpen = true },
+                    onChooseWallpaper = onChooseWallpaper,
+                    onLaunch = onLaunchApp,
+                    onToggleFavorite = toggleFavorite
+                )
+            }
+        }
+
+        if (settingsOpen) {
+            LauncherSettingsSheet(
+                iconScale = iconScale,
+                onIconScaleChange = { iconScale = it },
+                motionEnabled = motionEnabled,
+                onMotionChange = { motionEnabled = it },
+                accentIndex = accentIndex,
+                onAccentChange = { accentIndex = it },
+                onSetDefault = onSetDefaultLauncher,
+                onChooseWallpaper = onChooseWallpaper,
+                onDismiss = { settingsOpen = false }
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomePage(
+    apps: List<LauncherApp>,
+    accent: Color,
+    iconScale: Float,
+    motionEnabled: Boolean,
+    onOpenDrawer: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onChooseWallpaper: () -> Unit,
+    onLaunch: (LauncherApp) -> Unit,
+    onToggleFavorite: (LauncherApp) -> Unit
+) {
+    val context = LocalContext.current
+    var now by remember { mutableStateOf(LocalDateTime.now()) }
+    LaunchedEffect(Unit) {
+        // The clock displays minutes, so update at the next minute boundary rather than
+        // waking and recomposing the entire home screen every second.
+        while (true) {
+            now = LocalDateTime.now()
+            val millisUntilNextMinute = 60_000L - (System.currentTimeMillis() % 60_000L)
+            delay(millisUntilNextMinute.coerceAtLeast(1L))
+        }
+    }
+    val locale = remember { Locale.getDefault() }
+    val timePattern = remember(context) { if (AndroidDateFormat.is24HourFormat(context)) "HH:mm" else "h:mm a" }
+    val time = remember(now, timePattern, locale) { DateTimeFormatter.ofPattern(timePattern, locale).format(now) }
+    val date = remember(now, locale) { DateTimeFormatter.ofPattern("EEEE, d MMMM", locale).format(now).uppercase(locale) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 22.dp, vertical = 14.dp)
+            .pointerInput(onOpenDrawer) {
+                var dragDistance = 0f
+                detectVerticalDragGestures(
+                    onVerticalDrag = { _, dragAmount -> dragDistance += dragAmount },
+                    onDragEnd = {
+                        if (dragDistance < -72f) onOpenDrawer()
+                        dragDistance = 0f
+                    },
+                    onDragCancel = { dragDistance = 0f }
+                )
+            },
+        verticalArrangement = Arrangement.spacedBy(0.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ZunoWordmark(accent = accent, motionEnabled = motionEnabled)
+            Spacer(Modifier.weight(1f))
+            GlassIconButton(
+                glyph = Glyph.SETTINGS,
+                accent = accent,
+                contentDescription = stringResource(R.string.open_settings),
+                onClick = onOpenSettings
+            )
+        }
+
+        Spacer(Modifier.height(38.dp))
+        Text(
+            text = stringResource(R.string.your_space),
+            color = accent.copy(alpha = 0.92f),
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 2.8.sp
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = time,
+                    color = SoftWhite,
+                    fontSize = 58.sp,
+                    lineHeight = 62.sp,
+                    fontWeight = FontWeight.Light,
+                    letterSpacing = (-2.5).sp
+                )
+                Text(
+                    text = date,
+                    color = Muted,
+                    fontSize = 10.sp,
+                    letterSpacing = 1.5.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+            OrbitalClockMark(accent = accent, motionEnabled = motionEnabled)
+        }
+
+        Spacer(Modifier.height(30.dp))
+        SearchSurface(accent = accent, onClick = onOpenDrawer)
+
+        Spacer(Modifier.weight(1f))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.favorites),
+                color = SoftWhite,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = stringResource(R.string.hold_to_pin),
+                color = Muted.copy(alpha = 0.8f),
+                fontSize = 9.sp,
+                maxLines = 1
+            )
+        }
+        Spacer(Modifier.height(18.dp))
+        if (apps.isEmpty()) {
+            GlassSurface(
+                modifier = Modifier.fillMaxWidth().height(105.dp),
+                shape = RoundedCornerShape(26.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = stringResource(R.string.hold_to_pin),
+                    color = Muted,
+                    fontSize = 12.sp,
+                    textAlign = TextAlign.Center
+                )
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                apps.forEach { app ->
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        AppShortcut(
+                            app = app,
+                            accent = accent,
+                            iconSize = (56 * iconScale).dp,
+                            motionEnabled = motionEnabled,
+                            onClick = { onLaunch(app) },
+                            onLongClick = { onToggleFavorite(app) }
+                        )
+                    }
+                }
+                repeat((5 - apps.size).coerceAtLeast(0)) {
+                    Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+
+        Spacer(Modifier.height(28.dp))
+        GlassSurface(
+            modifier = Modifier.fillMaxWidth().height(76.dp),
+            shape = RoundedCornerShape(28.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 25.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                DockAction(Glyph.GRID, accent, stringResource(R.string.all_apps), onOpenDrawer, motionEnabled)
+                DockAction(Glyph.WALLPAPER, accent, stringResource(R.string.wallpaper), onChooseWallpaper, motionEnabled)
+                DockAction(Glyph.SETTINGS, accent, stringResource(R.string.open_settings), onOpenSettings, motionEnabled)
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+    }
+}
+
+@Composable
+private fun SearchSurface(accent: Color, onClick: () -> Unit) {
+    GlassSurface(
+        modifier = Modifier.fillMaxWidth().height(58.dp).clickable(onClick = onClick),
+        shape = RoundedCornerShape(22.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            GlyphIcon(Glyph.SEARCH, accent, Modifier.size(20.dp))
+            Spacer(Modifier.width(12.dp))
+            Text(stringResource(R.string.search_apps), color = Muted, fontSize = 13.sp)
+            Spacer(Modifier.weight(1f))
+            Text("⌘", color = accent.copy(alpha = 0.8f), fontSize = 15.sp, fontWeight = FontWeight.Light)
+        }
+    }
+}
+
+@Composable
+private fun AppDrawer(
+    apps: List<LauncherApp>,
+    favorites: Set<String>,
+    query: String,
+    accent: Color,
+    motionEnabled: Boolean,
+    onQueryChange: (String) -> Unit,
+    onBack: () -> Unit,
+    onLaunch: (LauncherApp) -> Unit,
+    onToggleFavorite: (LauncherApp) -> Unit
+) {
+    val appSnapshot = apps.toList()
+    var favoritesOnly by remember { mutableStateOf(false) }
+    val filtered = remember(appSnapshot, query, favorites, favoritesOnly) {
+        filterLauncherApps(appSnapshot, query, favoritesOnly, favorites)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 22.dp, vertical = 14.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.all_apps), color = SoftWhite, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(4.dp))
+                Text(stringResource(R.string.apps_count, filtered.size), color = Muted, fontSize = 11.sp, letterSpacing = 0.8.sp)
+            }
+            GlassIconButton(Glyph.CLOSE, accent, stringResource(R.string.close), onBack)
+        }
+        Spacer(Modifier.height(20.dp))
+        DrawerSearchField(value = query, accent = accent, onValueChange = onQueryChange)
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            FilterChip(
+                selected = !favoritesOnly,
+                onClick = { favoritesOnly = false },
+                label = { Text(stringResource(R.string.all_apps), fontSize = 11.sp) }
+            )
+            FilterChip(
+                selected = favoritesOnly,
+                onClick = { favoritesOnly = true },
+                label = { Text(stringResource(R.string.favorites), fontSize = 11.sp) }
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        if (filtered.isEmpty()) {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text(stringResource(if (favoritesOnly) R.string.no_favorites_found else R.string.no_apps_found), color = Muted, fontSize = 14.sp)
+            }
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 78.dp),
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(17.dp)
+            ) {
+                items(filtered, key = { "${it.packageName}/${it.activityName}" }) { app ->
+                    AppDrawerItem(
+                        app = app,
+                        isPinned = app.packageName in favorites,
+                        accent = accent,
+                        motionEnabled = motionEnabled,
+                        onClick = { onLaunch(app) },
+                        onLongClick = { onToggleFavorite(app) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DrawerSearchField(value: String, accent: Color, onValueChange: (String) -> Unit) {
+    GlassSurface(modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(20.dp)) {
+        Row(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            GlyphIcon(Glyph.SEARCH, accent, Modifier.size(18.dp))
+            Spacer(Modifier.width(11.dp))
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                textStyle = TextStyle(color = SoftWhite, fontSize = 14.sp),
+                decorationBox = { inner ->
+                    Box {
+                        if (value.isEmpty()) Text(stringResource(R.string.search_apps), color = Muted, fontSize = 13.sp)
+                        inner()
+                    }
+                }
+            )
+            if (value.isNotEmpty()) {
+                TextButton(onClick = { onValueChange("") }) { Text("×", color = Muted, fontSize = 18.sp) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppDrawerItem(
+    app: LauncherApp,
+    isPinned: Boolean,
+    accent: Color,
+    motionEnabled: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box {
+            AppIconImage(app, Modifier.size(54.dp), motionEnabled)
+            if (isPinned) {
+                Box(
+                    modifier = Modifier.align(Alignment.BottomEnd).size(15.dp)
+                        .clip(CircleShape).background(accent).border(2.dp, Night, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Canvas(Modifier.size(7.dp)) {
+                        drawLine(Color(0xFF081019), Offset(size.width * 0.18f, size.height * 0.55f), Offset(size.width * 0.42f, size.height * 0.78f), 1.5.dp.toPx(), StrokeCap.Round)
+                        drawLine(Color(0xFF081019), Offset(size.width * 0.42f, size.height * 0.78f), Offset(size.width * 0.86f, size.height * 0.2f), 1.5.dp.toPx(), StrokeCap.Round)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(7.dp))
+        Text(
+            text = app.label,
+            color = SoftWhite.copy(alpha = 0.94f),
+            fontSize = 10.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
+private fun AppShortcut(
+    app: LauncherApp,
+    accent: Color,
+    iconSize: Dp,
+    motionEnabled: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        AppIconImage(app, Modifier.size(iconSize), motionEnabled = motionEnabled)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = app.label,
+            color = SoftWhite.copy(alpha = 0.9f),
+            fontSize = 10.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
+private fun AppIconImage(app: LauncherApp, modifier: Modifier = Modifier, motionEnabled: Boolean) {
+    val context = LocalContext.current
+    val image by produceState<ImageBitmap?>(
+        initialValue = null,
+        key1 = app.packageName,
+        key2 = app.activityName
+    ) {
+        // PackageManager icon lookup and bitmap conversion can be expensive for large
+        // app drawers. Keep that work off the main thread to avoid opening jank.
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val drawable: Drawable = context.packageManager.getActivityIcon(
+                    ComponentName(app.packageName, app.activityName)
+                )
+                drawable.toBitmap(width = 128, height = 128).asImageBitmap()
+            }.getOrNull()
+        }
+    }
+    val transition = rememberInfiniteTransition(label = "appIconIdle")
+    val idleScale by transition.animateFloat(
+        initialValue = 1f,
+        targetValue = if (motionEnabled) 1.025f else 1f,
+        animationSpec = infiniteRepeatable(tween(2_700, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "appIconBreath"
+    )
+    val scale by animateFloatAsState(
+        targetValue = idleScale,
+        animationSpec = spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessLow),
+        label = "appIconScale"
+    )
+
+    Box(
+        modifier = modifier
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .shadow(12.dp, RoundedCornerShape(21.dp), clip = false)
+            .clip(RoundedCornerShape(21.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF263448), Color(0xFF101722))))
+            .border(0.8.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(21.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        if (image != null) {
+            androidx.compose.foundation.Image(
+                bitmap = image,
+                contentDescription = app.label,
+                modifier = Modifier.fillMaxSize().padding(2.dp).clip(RoundedCornerShape(18.dp))
+            )
+        } else {
+            Text(app.label.take(1).uppercase(), color = SoftWhite, fontSize = 25.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun DockAction(
+    glyph: Glyph,
+    accent: Color,
+    label: String,
+    onClick: () -> Unit,
+    motionEnabled: Boolean
+) {
+    Column(
+        modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        GlyphIcon(glyph, accent, Modifier.size(22.dp), animated = motionEnabled)
+        Spacer(Modifier.height(4.dp))
+        Text(label, color = Muted, fontSize = 9.sp, maxLines = 1)
+    }
+}
+
+@Composable
+private fun GlassIconButton(
+    glyph: Glyph,
+    accent: Color,
+    contentDescription: String,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier.size(44.dp)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.055f))
+            .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape)
+            .clickable(onClick = onClick)
+            .semantics { this.contentDescription = contentDescription },
+        contentAlignment = Alignment.Center
+    ) {
+        GlyphIcon(glyph, accent, Modifier.size(19.dp), animated = true)
+    }
+}
+
+@Composable
+private fun ZunoWordmark(accent: Color, motionEnabled: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        ZunoBrandMark(accent, motionEnabled, Modifier.size(42.dp))
+        Spacer(Modifier.width(10.dp))
+        Column {
+            Text("ZUNO", color = SoftWhite, fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.4.sp)
+            Text("LAUNCHER", color = accent.copy(alpha = 0.86f), fontSize = 7.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.5.sp)
+        }
+    }
+}
+
+@Composable
+private fun ZunoBrandMark(accent: Color, motionEnabled: Boolean, modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "brandOrbit")
+    val angle by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = if (motionEnabled) 360f else 0f,
+        animationSpec = infiniteRepeatable(tween(9_000, easing = androidx.compose.animation.core.LinearEasing)),
+        label = "brandRotation"
+    )
+    Canvas(modifier) {
+        val center = Offset(size.width / 2f, size.height / 2f)
+        val radius = size.minDimension * 0.38f
+        drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.27f), Color.Transparent), center, radius * 1.65f), radius * 1.65f, center)
+        rotate(angle, center) {
+            drawArc(
+                brush = Brush.sweepGradient(listOf(accent.copy(alpha = 0.04f), accent, Color.White.copy(alpha = 0.8f), accent.copy(alpha = 0.04f))),
+                startAngle = 205f,
+                sweepAngle = 285f,
+                useCenter = false,
+                topLeft = Offset(center.x - radius, center.y - radius),
+                size = Size(radius * 2, radius * 2),
+                style = Stroke(width = size.minDimension * 0.035f, cap = StrokeCap.Round)
+            )
+        }
+        val z = Path().apply {
+            moveTo(size.width * 0.27f, size.height * 0.32f)
+            lineTo(size.width * 0.73f, size.height * 0.32f)
+            lineTo(size.width * 0.29f, size.height * 0.69f)
+            lineTo(size.width * 0.73f, size.height * 0.69f)
+        }
+        drawPath(z, SoftWhite, style = Stroke(width = size.minDimension * 0.085f, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+        drawCircle(accent, size.minDimension * 0.045f, Offset(size.width * 0.74f, size.height * 0.25f))
+    }
+}
+
+@Composable
+private fun OrbitalClockMark(accent: Color, motionEnabled: Boolean) {
+    val transition = rememberInfiniteTransition(label = "clockOrbit")
+    val rotation by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = if (motionEnabled) 360f else 0f,
+        animationSpec = infiniteRepeatable(tween(18_000, easing = androidx.compose.animation.core.LinearEasing)),
+        label = "clockRotation"
+    )
+    val pulse by transition.animateFloat(
+        initialValue = 0.92f,
+        targetValue = if (motionEnabled) 1.06f else 1f,
+        animationSpec = infiniteRepeatable(tween(2_500, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "clockPulse"
+    )
+    Canvas(Modifier.size(118.dp).graphicsLayer { scaleX = pulse; scaleY = pulse }) {
+        val c = Offset(size.width / 2f, size.height / 2f)
+        val r = size.minDimension * 0.36f
+        drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.18f), Color.Transparent), c, r * 1.9f), r * 1.9f, c)
+        drawCircle(Color.White.copy(alpha = 0.1f), r, c, style = Stroke(width = 1.dp.toPx()))
+        rotate(rotation, c) {
+            drawArc(accent.copy(alpha = 0.85f), 210f, 105f, false, Offset(c.x - r, c.y - r), Size(r * 2, r * 2), style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
+            drawCircle(Color.White, 3.2.dp.toPx(), Offset(c.x + r, c.y))
+        }
+        rotate(-rotation * 0.55f, c) {
+            drawArc(Color.White.copy(alpha = 0.34f), 25f, 80f, false, Offset(c.x - r * 0.72f, c.y - r * 0.72f), Size(r * 1.44f, r * 1.44f), style = Stroke(width = 1.dp.toPx(), cap = StrokeCap.Round))
+        }
+        drawCircle(accent, 3.dp.toPx(), c)
+    }
+}
+
+@Composable
+private fun AmbientBackground(accent: Color, motionEnabled: Boolean) {
+    val transition = rememberInfiniteTransition(label = "ambientFlow")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = if (motionEnabled) 1f else 0f,
+        animationSpec = infiniteRepeatable(tween(16_000, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "ambientPhase"
+    )
+    Canvas(Modifier.fillMaxSize()) {
+        val w = size.width
+        val h = size.height
+        drawRect(Color.Black.copy(alpha = 0.34f))
+        val first = Offset(w * (0.06f + phase * 0.08f), h * 0.22f)
+        val second = Offset(w * (0.93f - phase * 0.1f), h * 0.66f)
+        drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.16f), Color.Transparent), first, w * 0.7f), w * 0.7f, first)
+        drawCircle(Brush.radialGradient(listOf(Color(0xFF314D78).copy(alpha = 0.18f), Color.Transparent), second, w * 0.52f), w * 0.52f, second)
+        val orbitCenter = Offset(w * 0.78f, h * 0.23f)
+        rotate(phase * 24f, orbitCenter) {
+            drawArc(Color.White.copy(alpha = 0.045f), 18f, 125f, false, Offset(orbitCenter.x - 100.dp.toPx(), orbitCenter.y - 100.dp.toPx()), Size(200.dp.toPx(), 200.dp.toPx()), style = Stroke(width = 1.dp.toPx()))
+        }
+        // Fine highlight strokes make the background feel layered without expensive real-time blur.
+        drawLine(Color.White.copy(alpha = 0.025f), Offset(0f, h * 0.47f), Offset(w, h * 0.47f), 1.dp.toPx())
+    }
+}
+
+private enum class Glyph { SEARCH, GRID, SETTINGS, WALLPAPER, CLOSE, SPARK }
+
+@Composable
+private fun GlyphIcon(
+    glyph: Glyph,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    animated: Boolean = false
+) {
+    val transition = rememberInfiniteTransition(label = "glyphMotion")
+    val rotation by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = if (animated && glyph == Glyph.SPARK) 360f else 0f,
+        animationSpec = infiniteRepeatable(tween(12_000, easing = androidx.compose.animation.core.LinearEasing)),
+        label = "glyphRotation"
+    )
+    Canvas(modifier) {
+        val sw = (size.minDimension * 0.075f).coerceAtLeast(1.5.dp.toPx())
+        val c = Offset(size.width / 2f, size.height / 2f)
+        when (glyph) {
+            Glyph.SEARCH -> {
+                drawCircle(accent, size.minDimension * 0.27f, Offset(size.width * 0.42f, size.height * 0.42f), style = Stroke(sw))
+                drawLine(accent, Offset(size.width * 0.62f, size.height * 0.62f), Offset(size.width * 0.84f, size.height * 0.84f), sw, StrokeCap.Round)
+            }
+            Glyph.GRID -> {
+                val cell = size.minDimension * 0.19f
+                val gap = size.minDimension * 0.1f
+                for (row in 0..2) for (col in 0..2) {
+                    drawRoundRect(
+                        color = accent.copy(alpha = if (row == 1 && col == 1) 1f else 0.72f),
+                        topLeft = Offset(c.x - cell * 1.5f - gap + col * (cell + gap), c.y - cell * 1.5f - gap + row * (cell + gap)),
+                        size = Size(cell, cell),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(cell * 0.22f)
+                    )
+                }
+            }
+            Glyph.SETTINGS -> {
+                drawCircle(accent, size.minDimension * 0.24f, c, style = Stroke(sw))
+                for (i in 0 until 8) {
+                    val angle = i * Math.PI / 4.0
+                    val inner = size.minDimension * 0.31f
+                    val outer = size.minDimension * 0.43f
+                    drawLine(
+                        accent,
+                        Offset(c.x + cos(angle).toFloat() * inner, c.y + sin(angle).toFloat() * inner),
+                        Offset(c.x + cos(angle).toFloat() * outer, c.y + sin(angle).toFloat() * outer),
+                        sw,
+                        StrokeCap.Round
+                    )
+                }
+            }
+            Glyph.WALLPAPER -> {
+                val left = size.width * 0.13f
+                val top = size.height * 0.18f
+                val boxSize = Size(size.width * 0.74f, size.height * 0.64f)
+                drawRoundRect(accent, Offset(left, top), boxSize, androidx.compose.ui.geometry.CornerRadius(size.minDimension * 0.13f), style = Stroke(sw))
+                val path = Path().apply {
+                    moveTo(size.width * 0.2f, size.height * 0.69f)
+                    lineTo(size.width * 0.42f, size.height * 0.45f)
+                    lineTo(size.width * 0.55f, size.height * 0.58f)
+                    lineTo(size.width * 0.68f, size.height * 0.38f)
+                    lineTo(size.width * 0.81f, size.height * 0.69f)
+                }
+                drawPath(path, accent, style = Stroke(sw, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                drawCircle(accent, size.minDimension * 0.045f, Offset(size.width * 0.34f, size.height * 0.34f))
+            }
+            Glyph.CLOSE -> {
+                drawLine(accent, Offset(size.width * 0.25f, size.height * 0.25f), Offset(size.width * 0.75f, size.height * 0.75f), sw, StrokeCap.Round)
+                drawLine(accent, Offset(size.width * 0.75f, size.height * 0.25f), Offset(size.width * 0.25f, size.height * 0.75f), sw, StrokeCap.Round)
+            }
+            Glyph.SPARK -> rotate(rotation, c) {
+                val path = Path().apply {
+                    moveTo(c.x, size.height * 0.08f)
+                    quadraticTo(c.x + size.width * 0.08f, c.y - size.height * 0.08f, size.width * 0.92f, c.y)
+                    quadraticTo(c.x + size.width * 0.08f, c.y + size.height * 0.08f, c.x, size.height * 0.92f)
+                    quadraticTo(c.x - size.width * 0.08f, c.y + size.height * 0.08f, size.width * 0.08f, c.y)
+                    quadraticTo(c.x - size.width * 0.08f, c.y - size.height * 0.08f, c.x, size.height * 0.08f)
+                    close()
+                }
+                drawPath(path, accent, style = Stroke(sw, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            }
+        }
+    }
+}
+
+@Composable
+private fun GlassSurface(
+    modifier: Modifier = Modifier,
+    shape: RoundedCornerShape = RoundedCornerShape(24.dp),
+    contentAlignment: Alignment = Alignment.Center,
+    content: @Composable BoxScope.() -> Unit
+) {
+    Box(
+        modifier = modifier
+            .shadow(22.dp, shape, clip = false)
+            .clip(shape)
+            .background(
+                Brush.linearGradient(
+                    listOf(Color(0xCC273345), Color(0xA616202E), Color(0xB20E1622))
+                )
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.24f), Color.White.copy(alpha = 0.025f), Color.White.copy(alpha = 0.11f))),
+                shape = shape
+            ),
+        contentAlignment = contentAlignment,
+        content = content
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LauncherSettingsSheet(
+    iconScale: Float,
+    onIconScaleChange: (Float) -> Unit,
+    motionEnabled: Boolean,
+    onMotionChange: (Boolean) -> Unit,
+    accentIndex: Int,
+    onAccentChange: (Int) -> Unit,
+    onSetDefault: () -> Unit,
+    onChooseWallpaper: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = Color(0xFF111925),
+        contentColor = SoftWhite,
+        dragHandle = {
+            Box(Modifier.padding(top = 12.dp, bottom = 7.dp).size(width = 38.dp, height = 4.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.26f)))
+        }
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 25.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.settings_title), color = SoftWhite, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                Text("ZUNO / PERSONALIZATION", color = Muted, fontSize = 9.sp, letterSpacing = 1.8.sp)
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.icon_size), color = SoftWhite, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.weight(1f))
+                    Text("${(iconScale * 100).toInt()}%", color = Accents[accentIndex], fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Slider(value = iconScale, onValueChange = onIconScaleChange, valueRange = 0.82f..1.22f)
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(stringResource(R.string.motion_effects), color = SoftWhite, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    Text(stringResource(R.string.motion_description), color = Muted, fontSize = 10.sp)
+                }
+                Switch(checked = motionEnabled, onCheckedChange = onMotionChange)
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.accent_color), color = SoftWhite, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Accents.forEachIndexed { index, color ->
+                        Box(
+                            modifier = Modifier.size(38.dp)
+                                .clip(CircleShape)
+                                .background(color)
+                                .border(if (index == accentIndex) 2.dp else 0.dp, Color.White, CircleShape)
+                                .clickable { onAccentChange(index) }
+                        )
+                    }
+                }
+            }
+
+            Button(
+                onClick = onSetDefault,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = RoundedCornerShape(18.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Accents[accentIndex], contentColor = Color(0xFF081019))
+            ) {
+                Text(stringResource(R.string.set_default), fontWeight = FontWeight.SemiBold)
+            }
+            TextButton(onClick = onChooseWallpaper, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.wallpaper), color = SoftWhite)
+            }
+        }
+    }
+}
+
+private const val KEY_FAVORITES = "favorite_packages"
+private const val KEY_ICON_SCALE = "icon_scale"
+private const val KEY_MOTION = "motion_enabled"
+private const val KEY_ACCENT = "accent_index"

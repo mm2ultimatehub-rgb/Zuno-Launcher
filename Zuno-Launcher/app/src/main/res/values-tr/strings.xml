@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">Zuno Launcher</string>
+    <string name="search_apps">Uygulamalarda ara</string>
+    <string name="all_apps">Tüm uygulamalar</string>
+    <string name="your_space">SENİN ALANIN</string>
+    <string name="favorites">Favoriler</string>
+    <string name="open_settings">Launcher ayarları</string>
+    <string name="settings_title">Deneyimini kişiselleştir</string>
+    <string name="icon_size">Simge boyutu</string>
+    <string name="motion_effects">Hareket efektleri</string>
+    <string name="motion_description">Akıcı geçişler ve animasyonlu çizimler</string>
+    <string name="accent_color">Vurgu rengi</string>
+    <string name="set_default">Varsayılan launcher yap</string>
+    <string name="wallpaper">Duvar kâğıdını değiştir</string>
+    <string name="close">Kapat</string>
+    <string name="apps_count">%1$d uygulama</string>
+    <string name="no_apps_found">Uygulama bulunamadı</string>
+    <string name="hold_to_pin">Sabitlemek veya kaldırmak için uygulamaya basılı tut</string>
+    <string name="default_requested">Sistem penceresinden Zuno Launcher seçeneğini seç</string>
+    <string name="no_favorites_found">Henüz favori uygulama yok</string>
+</resources>

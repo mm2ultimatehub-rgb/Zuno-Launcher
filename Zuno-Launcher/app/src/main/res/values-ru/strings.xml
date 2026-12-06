@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">Zuno Launcher</string>
+    <string name="search_apps">Поиск приложений</string>
+    <string name="all_apps">Все приложения</string>
+    <string name="your_space">ТВОЁ ПРОСТРАНСТВО</string>
+    <string name="favorites">Избранное</string>
+    <string name="open_settings">Настройки лаунчера</string>
+    <string name="settings_title">Настройте свой интерфейс</string>
+    <string name="icon_size">Размер значков</string>
+    <string name="motion_effects">Эффекты движения</string>
+    <string name="motion_description">Плавные переходы и анимированные глифы</string>
+    <string name="accent_color">Цвет акцента</string>
+    <string name="set_default">Назначить лаунчером по умолчанию</string>
+    <string name="wallpaper">Изменить обои</string>
+    <string name="close">Закрыть</string>
+    <string name="apps_count">Приложений: %1$d</string>
+    <string name="no_apps_found">Приложения не найдены</string>
+    <string name="hold_to_pin">Удерживайте приложение, чтобы закрепить или убрать его</string>
+    <string name="default_requested">Выберите Zuno Launcher в системном окне</string>
+    <string name="no_favorites_found">Пока нет избранных приложений</string>
+</resources>

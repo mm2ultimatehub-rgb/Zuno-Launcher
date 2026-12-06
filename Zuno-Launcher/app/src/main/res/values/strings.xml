@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">Zuno Launcher</string>
+    <string name="search_apps">Search apps</string>
+    <string name="all_apps">All apps</string>
+    <string name="your_space">YOUR SPACE</string>
+    <string name="favorites">Favorites</string>
+    <string name="open_settings">Launcher settings</string>
+    <string name="settings_title">Your experience</string>
+    <string name="icon_size">Icon size</string>
+    <string name="motion_effects">Motion effects</string>
+    <string name="motion_description">Fluid transitions and animated glyphs</string>
+    <string name="accent_color">Accent color</string>
+    <string name="set_default">Set as default launcher</string>
+    <string name="wallpaper">Change wallpaper</string>
+    <string name="close">Close</string>
+    <string name="apps_count">%1$d apps</string>
+    <string name="no_apps_found">No apps found</string>
+    <string name="hold_to_pin">Hold an app to pin or unpin it</string>
+    <string name="default_requested">Choose Zuno Launcher in the system dialog</string>
+    <string name="no_favorites_found">No favorite apps yet</string>
+</resources>
