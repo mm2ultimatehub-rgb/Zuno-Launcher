@@ -3,6 +3,8 @@
 package com.mm2vault.zunolauncher.ui
 
 import android.content.SharedPreferences
+import android.content.Intent
+import android.net.Uri
 import android.content.ComponentName
 import android.text.format.DateFormat as AndroidDateFormat
 import androidx.activity.compose.BackHandler
@@ -146,6 +148,7 @@ fun ZunoLauncherScreen(
     var drawerOpen by remember { mutableStateOf(false) }
     var settingsOpen by remember { mutableStateOf(false) }
     var hiddenAppsOpen by remember { mutableStateOf(false) }
+    var selectedApp by remember { mutableStateOf<LauncherApp?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     BackHandler(enabled = drawerOpen) {
         drawerOpen = false
@@ -335,10 +338,7 @@ fun ZunoLauncherScreen(
                     onQueryChange = { searchQuery = it },
                     onBack = { drawerOpen = false; searchQuery = "" },
                     onLaunch = onLaunchApp,
-                    onToggleFavorite = { app ->
-                        toggleFavorite(app)
-                        toggleHomePlacement(app)
-                    }
+                    onToggleFavorite = { app -> selectedApp = app }
                 )
             } else {
                 HomePage(
@@ -425,6 +425,47 @@ fun ZunoLauncherScreen(
                     }
                 },
                 onDismiss = { hiddenAppsOpen = false }
+            )
+        }
+        selectedApp?.let { app ->
+            AppActionsSheet(
+                app = app,
+                accent = accent,
+                isFavorite = app.packageName in favorites,
+                isPinned = app.packageName in homePackages,
+                onLaunch = {
+                    selectedApp = null
+                    onLaunchApp(app)
+                },
+                onToggleFavorite = {
+                    toggleFavorite(app)
+                    selectedApp = null
+                },
+                onToggleHome = {
+                    toggleHomePlacement(app)
+                    selectedApp = null
+                },
+                onAppInfo = {
+                    selectedApp = null
+                    runCatching {
+                        context.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                            data = Uri.parse("package:${app.packageName}")
+                        })
+                    }
+                },
+                onHide = {
+                    hiddenPackages = hiddenPackages + app.packageName
+                    selectedApp = null
+                },
+                onUninstall = {
+                    selectedApp = null
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_DELETE).apply {
+                            data = Uri.parse("package:${app.packageName}")
+                        })
+                    }
+                },
+                onDismiss = { selectedApp = null }
             )
         }
     }
@@ -1469,6 +1510,63 @@ private fun LauncherSettingsSheet(
                 Text(stringResource(R.string.wallpaper), color = SoftWhite)
             }
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AppActionsSheet(
+    app: LauncherApp,
+    accent: Color,
+    isFavorite: Boolean,
+    isPinned: Boolean,
+    onLaunch: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onToggleHome: () -> Unit,
+    onAppInfo: () -> Unit,
+    onHide: () -> Unit,
+    onUninstall: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = Color(0xFF111925),
+        contentColor = SoftWhite,
+        dragHandle = {
+            Box(Modifier.padding(top = 12.dp, bottom = 7.dp).size(width = 38.dp, height = 4.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.26f)))
+        }
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 22.dp).padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AppIconImage(app, Modifier.size(54.dp), motionEnabled = false)
+                Spacer(Modifier.width(14.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(app.label, color = SoftWhite, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    Text(app.packageName, color = Muted, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Spacer(Modifier.height(5.dp))
+            ActionRow(stringResource(R.string.open_app), accent, onLaunch)
+            ActionRow(stringResource(if (isPinned) R.string.remove_from_home else R.string.add_to_home), accent, onToggleHome)
+            ActionRow(stringResource(if (isFavorite) R.string.remove_favorite else R.string.add_favorite), accent, onToggleFavorite)
+            ActionRow(stringResource(R.string.app_info), accent, onAppInfo)
+            ActionRow(stringResource(R.string.hide_app), accent, onHide)
+            ActionRow(stringResource(R.string.uninstall_app), Color(0xFFFF9EAE), onUninstall)
+        }
+    }
+}
+
+@Composable
+private fun ActionRow(label: String, accent: Color, onClick: () -> Unit) {
+    TextButton(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().height(48.dp),
+        shape = RoundedCornerShape(15.dp)
+    ) {
+        Text(label, color = accent, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
 }
 

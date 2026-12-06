@@ -31,4 +31,12 @@
     <string name="hidden_apps">Скрытые приложения</string>
     <string name="hidden_apps_description">Выберите приложения, которые не будут отображаться в лаунчере</string>
     <string name="hidden_apps_count">Скрыто: %1$d</string>
+    <string name="open_app">Открыть приложение</string>
+    <string name="add_to_home">Добавить на главный экран</string>
+    <string name="remove_from_home">Убрать с главного экрана</string>
+    <string name="add_favorite">В избранное</string>
+    <string name="remove_favorite">Убрать из избранного</string>
+    <string name="app_info">Сведения о приложении</string>
+    <string name="hide_app">Скрыть в Zuno</string>
+    <string name="uninstall_app">Удалить приложение</string>
 </resources>

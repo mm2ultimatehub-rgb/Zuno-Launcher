@@ -31,4 +31,12 @@
     <string name="hidden_apps">Gizli uygulamalar</string>
     <string name="hidden_apps_description">Launcher içinde görünmesini istemediğin uygulamaları seç</string>
     <string name="hidden_apps_count">%1$d gizli</string>
+    <string name="open_app">Uygulamayı aç</string>
+    <string name="add_to_home">Ana ekrana ekle</string>
+    <string name="remove_from_home">Ana ekrandan kaldır</string>
+    <string name="add_favorite">Favorilere ekle</string>
+    <string name="remove_favorite">Favorilerden çıkar</string>
+    <string name="app_info">Uygulama bilgileri</string>
+    <string name="hide_app">Zuno'da gizle</string>
+    <string name="uninstall_app">Uygulamayı kaldır</string>
 </resources>

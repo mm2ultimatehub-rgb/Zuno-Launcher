@@ -31,4 +31,12 @@
     <string name="hidden_apps">Gizli tətbiqlər</string>
     <string name="hidden_apps_description">Launcher-də görünməsini istəmədiyin tətbiqləri seç</string>
     <string name="hidden_apps_count">%1$d gizli</string>
+    <string name="open_app">Tətbiqi aç</string>
+    <string name="add_to_home">Əsas ekrana əlavə et</string>
+    <string name="remove_from_home">Əsas ekrandan çıxar</string>
+    <string name="add_favorite">Seçilmişlərə əlavə et</string>
+    <string name="remove_favorite">Seçilmişlərdən çıxar</string>
+    <string name="app_info">Tətbiq məlumatları</string>
+    <string name="hide_app">Zuno-da gizlət</string>
+    <string name="uninstall_app">Tətbiqi sil</string>
 </resources>

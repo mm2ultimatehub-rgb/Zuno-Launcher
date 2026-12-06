@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.0 — App action menu and launcher controls
+
+- Long-press an app in the drawer to open a contextual action sheet.
+- Added launch, add/remove home shortcut, favorite, app information, hide and uninstall actions.
+- App information and uninstall actions open Android's own system screens; Zuno does not silently remove apps.
+- Added localized action labels in English, Turkish, Azerbaijani and Russian.
+
+
 ## 0.7.0 — Smart folder interactions
 
 - Added drag-to-folder to move apps into existing folders.
