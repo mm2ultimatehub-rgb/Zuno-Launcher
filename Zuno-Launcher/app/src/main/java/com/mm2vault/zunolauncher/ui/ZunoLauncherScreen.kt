@@ -2133,7 +2133,7 @@ private fun LauncherSettingsSheet(
                         Text(stringResource(R.string.widget_management_description), color = Muted, fontSize = 10.sp)
                     }
                     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(stringResource(R.string.widget_count, widgetCount), color = accent, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.widget_count, widgetCount), color = Accents[accentIndex], fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                         Text(stringResource(R.string.add_widget), color = SoftWhite, fontSize = 10.sp)
                     }
                 }
