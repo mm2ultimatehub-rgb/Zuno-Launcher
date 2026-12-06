@@ -29,6 +29,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -82,6 +84,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
@@ -97,6 +101,8 @@ import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import com.mm2vault.zunolauncher.R
 import com.mm2vault.zunolauncher.data.LauncherApp
+import com.mm2vault.zunolauncher.data.HomeWorkspace
+import com.mm2vault.zunolauncher.data.LauncherFolder
 import com.mm2vault.zunolauncher.data.filterLauncherApps
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -115,6 +121,12 @@ private val Accents = listOf(
     Color(0xFFB69AFF),
     Color(0xFFFF93B7),
     Color(0xFF9BE6C2)
+)
+
+private data class HomeShortcut(
+    val key: String,
+    val app: LauncherApp? = null,
+    val folder: LauncherFolder? = null
 )
 
 @Composable
@@ -139,6 +151,19 @@ fun ZunoLauncherScreen(
     var iconScale by remember { mutableFloatStateOf(preferences.getFloat(KEY_ICON_SCALE, 1f)) }
     var motionEnabled by remember { mutableStateOf(preferences.getBoolean(KEY_MOTION, true)) }
     var accentIndex by remember { mutableStateOf(preferences.getInt(KEY_ACCENT, 0).coerceIn(0, Accents.lastIndex)) }
+    var currentHomePage by remember { mutableStateOf(preferences.getInt(KEY_CURRENT_HOME_PAGE, 0).coerceIn(0, HomeWorkspace.PAGE_COUNT - 1)) }
+    var homePages by remember {
+        mutableStateOf(
+            HomeWorkspace.decodePages(
+                preferences.getString(KEY_HOME_PAGES, null),
+                preferences.getStringSet(KEY_FAVORITES, null)?.toList().orEmpty()
+            )
+        )
+    }
+    var homeFolders by remember {
+        mutableStateOf(HomeWorkspace.decodeFolders(preferences.getString(KEY_HOME_FOLDERS, null)))
+    }
+    var openedFolderId by remember { mutableStateOf<String?>(null) }
     val accent by animateColorAsState(Accents[accentIndex], tween(500), label = "zunoAccent")
 
     LaunchedEffect(apps.size) {
@@ -164,14 +189,66 @@ fun ZunoLauncherScreen(
     LaunchedEffect(accentIndex) {
         preferences.edit().putInt(KEY_ACCENT, accentIndex).apply()
     }
+    LaunchedEffect(homePages) {
+        preferences.edit().putString(KEY_HOME_PAGES, HomeWorkspace.encodePages(homePages)).apply()
+    }
+    LaunchedEffect(homeFolders) {
+        preferences.edit().putString(KEY_HOME_FOLDERS, HomeWorkspace.encodeFolders(homeFolders)).apply()
+    }
+    LaunchedEffect(currentHomePage) {
+        preferences.edit().putInt(KEY_CURRENT_HOME_PAGE, currentHomePage).apply()
+    }
+    LaunchedEffect(apps) {
+        if (apps.isNotEmpty()) {
+            val installed = apps.mapTo(HashSet()) { it.packageName }
+            homePages = HomeWorkspace.removeMissingApps(homePages, homeFolders, installed)
+            homeFolders = HomeWorkspace.removeMissingFolderApps(homeFolders, installed)
+        }
+    }
 
-    val pinnedApps = apps.filter { it.packageName in favorites }.take(5)
+    val appsByPackage = remember(apps) { apps.associateBy { it.packageName } }
+    val homeItems = remember(homePages, homeFolders, appsByPackage, currentHomePage) {
+        HomeWorkspace.entriesForPage(homePages, currentHomePage).mapNotNull { token ->
+            if (token.startsWith(HomeWorkspace.APP_PREFIX)) {
+                appsByPackage[token.removePrefix(HomeWorkspace.APP_PREFIX)]?.let {
+                    HomeShortcut(token, app = it)
+                }
+            } else {
+                val folderId = token.removePrefix(HomeWorkspace.FOLDER_PREFIX)
+                homeFolders.firstOrNull { it.id == folderId }?.let {
+                    HomeShortcut(token, folder = it)
+                }
+            }
+        }
+    }
+    val homePackages = remember(homePages, homeFolders) {
+        HomeWorkspace.allAppPackages(homePages, homeFolders)
+    }
     val toggleFavorite: (LauncherApp) -> Unit = { selected ->
         favorites = if (selected.packageName in favorites) {
             favorites - selected.packageName
         } else {
             favorites + selected.packageName
         }
+    }
+    val toggleHomePlacement: (LauncherApp) -> Unit = { selected ->
+        homePages = HomeWorkspace.toggleApp(homePages, currentHomePage, selected.packageName)
+    }
+    val dropHomeItem: (String, String) -> Unit = { dragged, target ->
+        val result = HomeWorkspace.dropOnApp(
+            pages = homePages,
+            folders = homeFolders,
+            pageIndex = currentHomePage,
+            draggedToken = dragged,
+            targetToken = target,
+            folderId = java.util.UUID.randomUUID().toString(),
+            folderName = context.getString(R.string.folder)
+        )
+        homePages = result.first
+        homeFolders = result.second
+    }
+    val reorderHomeItems: (String, String) -> Unit = { dragged, target ->
+        homePages = HomeWorkspace.moveEntry(homePages, currentHomePage, dragged, target)
     }
 
     Box(modifier = Modifier.fillMaxSize().background(Color.Transparent)) {
@@ -194,17 +271,23 @@ fun ZunoLauncherScreen(
                 AppDrawer(
                     apps = apps,
                     favorites = favorites,
+                    homePackages = homePackages,
                     query = searchQuery,
                     accent = accent,
                     motionEnabled = motionEnabled,
                     onQueryChange = { searchQuery = it },
                     onBack = { drawerOpen = false; searchQuery = "" },
                     onLaunch = onLaunchApp,
-                    onToggleFavorite = toggleFavorite
+                    onToggleFavorite = { app ->
+                        toggleFavorite(app)
+                        toggleHomePlacement(app)
+                    }
                 )
             } else {
                 HomePage(
-                    apps = pinnedApps,
+                    items = homeItems,
+                    pageIndex = currentHomePage,
+                    pageCount = HomeWorkspace.PAGE_COUNT,
                     accent = accent,
                     iconScale = iconScale,
                     motionEnabled = motionEnabled,
@@ -212,9 +295,30 @@ fun ZunoLauncherScreen(
                     onOpenSettings = { settingsOpen = true },
                     onChooseWallpaper = onChooseWallpaper,
                     onLaunch = onLaunchApp,
-                    onToggleFavorite = toggleFavorite
+                    onRemoveFromPage = { token ->
+                        homePages = HomeWorkspace.removeEntry(homePages, currentHomePage, token)
+                    },
+                    onPageChange = { currentHomePage = it.coerceIn(0, HomeWorkspace.PAGE_COUNT - 1) },
+                    onDropOn = dropHomeItem,
+                    onReorder = reorderHomeItems,
+                    onOpenFolder = { openedFolderId = it }
                 )
             }
+        }
+
+        val openedFolder = homeFolders.firstOrNull { it.id == openedFolderId }
+        if (openedFolder != null) {
+            FolderContentsSheet(
+                folder = openedFolder,
+                apps = openedFolder.packageNames.mapNotNull { appsByPackage[it] },
+                accent = accent,
+                motionEnabled = motionEnabled,
+                onLaunch = { app ->
+                    openedFolderId = null
+                    onLaunchApp(app)
+                },
+                onDismiss = { openedFolderId = null }
+            )
         }
 
         if (settingsOpen) {
@@ -235,7 +339,9 @@ fun ZunoLauncherScreen(
 
 @Composable
 private fun HomePage(
-    apps: List<LauncherApp>,
+    items: List<HomeShortcut>,
+    pageIndex: Int,
+    pageCount: Int,
     accent: Color,
     iconScale: Float,
     motionEnabled: Boolean,
@@ -243,9 +349,16 @@ private fun HomePage(
     onOpenSettings: () -> Unit,
     onChooseWallpaper: () -> Unit,
     onLaunch: (LauncherApp) -> Unit,
-    onToggleFavorite: (LauncherApp) -> Unit
+    onRemoveFromPage: (String) -> Unit,
+    onPageChange: (Int) -> Unit,
+    onDropOn: (String, String) -> Unit,
+    onReorder: (String, String) -> Unit,
+    onOpenFolder: (String) -> Unit
 ) {
     val context = LocalContext.current
+    var dragOffset by remember { mutableStateOf(Offset.Zero) }
+    var draggingKey by remember { mutableStateOf<String?>(null) }
+    var itemCenters by remember { mutableStateOf<Map<String, Offset>>(emptyMap()) }
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     LaunchedEffect(Unit) {
         // The clock displays minutes, so update at the next minute boundary rather than
@@ -273,6 +386,21 @@ private fun HomePage(
                     onVerticalDrag = { _, dragAmount -> dragDistance += dragAmount },
                     onDragEnd = {
                         if (dragDistance < -72f) onOpenDrawer()
+                        dragDistance = 0f
+                    },
+                    onDragCancel = { dragDistance = 0f }
+                )
+            }
+            .pointerInput(pageIndex, pageCount, onPageChange) {
+                var dragDistance = 0f
+                detectHorizontalDragGestures(
+                    onHorizontalDrag = { change, amount ->
+                        dragDistance += amount
+                        change.consume()
+                    },
+                    onDragEnd = {
+                        if (dragDistance < -72f && pageIndex < pageCount - 1) onPageChange(pageIndex + 1)
+                        if (dragDistance > 72f && pageIndex > 0) onPageChange(pageIndex - 1)
                         dragDistance = 0f
                     },
                     onDragCancel = { dragDistance = 0f }
@@ -327,32 +455,35 @@ private fun HomePage(
         Spacer(Modifier.weight(1f))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = stringResource(R.string.favorites),
+                text = stringResource(R.string.home_page_title, pageIndex + 1, pageCount),
                 color = SoftWhite,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold
             )
             Spacer(Modifier.weight(1f))
             Text(
-                text = stringResource(R.string.hold_to_pin),
+                text = stringResource(R.string.drag_to_arrange),
                 color = Muted.copy(alpha = 0.8f),
-                fontSize = 9.sp,
+                fontSize = 8.sp,
                 maxLines = 1
             )
         }
         Spacer(Modifier.height(18.dp))
-        if (apps.isEmpty()) {
+        if (items.isEmpty()) {
             GlassSurface(
-                modifier = Modifier.fillMaxWidth().height(105.dp),
+                modifier = Modifier.fillMaxWidth().height(118.dp).clickable(onClick = onOpenDrawer),
                 shape = RoundedCornerShape(26.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = stringResource(R.string.hold_to_pin),
-                    color = Muted,
-                    fontSize = 12.sp,
-                    textAlign = TextAlign.Center
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    GlyphIcon(Glyph.GRID, accent, Modifier.size(24.dp))
+                    Text(
+                        text = stringResource(R.string.empty_home_page),
+                        color = Muted,
+                        fontSize = 11.sp,
+                        textAlign = TextAlign.Center
+                    )
+                }
             }
         } else {
             Row(
@@ -360,21 +491,99 @@ private fun HomePage(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                apps.forEach { app ->
-                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        AppShortcut(
-                            app = app,
-                            accent = accent,
-                            iconSize = (56 * iconScale).dp,
-                            motionEnabled = motionEnabled,
-                            onClick = { onLaunch(app) },
-                            onLongClick = { onToggleFavorite(app) }
-                        )
+                items.take(5).forEach { item ->
+                    val scale by animateFloatAsState(
+                        targetValue = if (draggingKey == item.key) 0.88f else 1f,
+                        animationSpec = spring(dampingRatio = 0.66f, stiffness = Spring.StiffnessMedium),
+                        label = "homeItemDragScale"
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .onGloballyPositioned { coordinates ->
+                                val center = coordinates.positionInRoot() + Offset(
+                                    coordinates.size.width / 2f,
+                                    coordinates.size.height / 2f
+                                )
+                                itemCenters = itemCenters + (item.key to center)
+                            }
+                            .graphicsLayer { scaleX = scale; scaleY = scale }
+                            .pointerInput(item.key, pageIndex, items) {
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = {
+                                        draggingKey = item.key
+                                        dragOffset = Offset.Zero
+                                    },
+                                    onDrag = { change, amount ->
+                                        change.consume()
+                                        dragOffset += amount
+                                    },
+                                    onDragEnd = {
+                                        val origin = itemCenters[item.key]
+                                        val destination = origin?.plus(dragOffset)
+                                        if (destination != null) {
+                                            val nearest = itemCenters.entries.minByOrNull { (_, center) ->
+                                                (center - destination).getDistance()
+                                            }
+                                            if (nearest != null && nearest.key != item.key) {
+                                                val distance = (nearest.value - destination).getDistance()
+                                                if (distance <= 34.dp.toPx()) {
+                                                    onDropOn(item.key, nearest.key)
+                                                } else {
+                                                    onReorder(item.key, nearest.key)
+                                                }
+                                            }
+                                        }
+                                        draggingKey = null
+                                        dragOffset = Offset.Zero
+                                    },
+                                    onDragCancel = {
+                                        draggingKey = null
+                                        dragOffset = Offset.Zero
+                                    }
+                                )
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (item.app != null) {
+                            AppShortcut(
+                                app = item.app,
+                                accent = accent,
+                                iconSize = (56 * iconScale).dp,
+                                motionEnabled = motionEnabled,
+                                onClick = { onLaunch(item.app) },
+                                onLongClick = { onRemoveFromPage(item.key) }
+                            )
+                        } else if (item.folder != null) {
+                            FolderShortcut(
+                                folder = item.folder,
+                                accent = accent,
+                                onClick = { onOpenFolder(item.folder.id) }
+                            )
+                        }
                     }
                 }
-                repeat((5 - apps.size).coerceAtLeast(0)) {
+                repeat((5 - items.take(5).size).coerceAtLeast(0)) {
                     Spacer(Modifier.weight(1f))
                 }
+            }
+        }
+        Spacer(Modifier.height(19.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            repeat(pageCount) { index ->
+                val selected = index == pageIndex
+                Box(
+                    modifier = Modifier
+                        .padding(horizontal = 6.dp)
+                        .size(if (selected) 22.dp else 7.dp, 7.dp)
+                        .clip(CircleShape)
+                        .background(if (selected) accent else Color.White.copy(alpha = 0.22f))
+                        .clickable { onPageChange(index) }
+                )
             }
         }
 
@@ -421,6 +630,7 @@ private fun SearchSurface(accent: Color, onClick: () -> Unit) {
 private fun AppDrawer(
     apps: List<LauncherApp>,
     favorites: Set<String>,
+    homePackages: Set<String>,
     query: String,
     accent: Color,
     motionEnabled: Boolean,
@@ -480,7 +690,7 @@ private fun AppDrawer(
                 items(filtered, key = { "${it.packageName}/${it.activityName}" }) { app ->
                     AppDrawerItem(
                         app = app,
-                        isPinned = app.packageName in favorites,
+                        isPinned = app.packageName in homePackages,
                         accent = accent,
                         motionEnabled = motionEnabled,
                         onClick = { onLaunch(app) },
@@ -567,11 +777,10 @@ private fun AppShortcut(
     accent: Color,
     iconSize: Dp,
     motionEnabled: Boolean,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit
+    onClick: () -> Unit
 ) {
     Column(
-        modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         AppIconImage(app, Modifier.size(iconSize), motionEnabled = motionEnabled)
@@ -584,6 +793,108 @@ private fun AppShortcut(
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center
         )
+    }
+}
+
+
+@Composable
+private fun FolderShortcut(
+    folder: LauncherFolder,
+    accent: Color,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .clip(RoundedCornerShape(19.dp))
+                .background(
+                    Brush.linearGradient(
+                        listOf(accent.copy(alpha = 0.24f), Color(0xFF202B3A), Color(0xCC111B29))
+                    )
+                )
+                .border(1.dp, Color.White.copy(alpha = 0.17f), RoundedCornerShape(19.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                modifier = Modifier.padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    repeat(2) { Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(accent.copy(alpha = 0.9f))) }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    repeat(2) { Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = 0.64f))) }
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = folder.name,
+            color = SoftWhite.copy(alpha = 0.9f),
+            fontSize = 10.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FolderContentsSheet(
+    folder: LauncherFolder,
+    apps: List<LauncherApp>,
+    accent: Color,
+    motionEnabled: Boolean,
+    onLaunch: (LauncherApp) -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = Color(0xFF111925),
+        contentColor = SoftWhite,
+        dragHandle = {
+            Box(
+                Modifier.padding(top = 12.dp, bottom = 7.dp).size(width = 38.dp, height = 4.dp)
+                    .clip(CircleShape).background(Color.White.copy(alpha = 0.26f))
+            )
+        }
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(folder.name, color = SoftWhite, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.folder_apps_count, apps.size), color = Muted, fontSize = 10.sp)
+            }
+            if (apps.isEmpty()) {
+                Text(stringResource(R.string.no_apps_found), color = Muted, fontSize = 13.sp)
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 82.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    items(apps, key = { it.packageName }) { app ->
+                        AppDrawerItem(
+                            app = app,
+                            isPinned = false,
+                            accent = accent,
+                            motionEnabled = motionEnabled,
+                            onClick = { onLaunch(app) },
+                            onLongClick = {}
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -974,6 +1285,9 @@ private fun LauncherSettingsSheet(
 }
 
 private const val KEY_FAVORITES = "favorite_packages"
+private const val KEY_HOME_PAGES = "home_pages_v1"
+private const val KEY_HOME_FOLDERS = "home_folders_v1"
+private const val KEY_CURRENT_HOME_PAGE = "current_home_page"
 private const val KEY_ICON_SCALE = "icon_scale"
 private const val KEY_MOTION = "motion_enabled"
 private const val KEY_ACCENT = "accent_index"
