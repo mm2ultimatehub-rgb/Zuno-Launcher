@@ -54,14 +54,20 @@ jobs:
           test -f Zuno-Launcher/app/build.gradle.kts
           test -f Zuno-Launcher/app/src/main/AndroidManifest.xml
 
-      - name: Pin Compose to stable resource-compatible BOM
+      - name: Pin Compose to stable BOM and clean Kotlin import
         shell: bash
         run: |
           set -euo pipefail
-          # Compose UI 1.12.1 has an invalid Unicode escape in its Turkish
-          # dependency strings resource. Pin this launcher to the stable 1.11.4 line.
-          sed -i 's/compose-bom:2026.09.00/compose-bom:2026.06.01/g' Zuno-Launcher/app/build.gradle.kts
+          # The source archive used the 2026.07.00 alpha BOM. Pin it to the
+          # published stable 2026.06.01 BOM (Compose 1.11.4 line).
+          sed -i \
+            -e 's/compose-bom:2026.09.00/compose-bom:2026.06.01/g' \
+            -e 's/compose-bom:2026.07.00/compose-bom:2026.06.01/g' \
+            Zuno-Launcher/app/build.gradle.kts
           grep -q 'compose-bom:2026.06.01' Zuno-Launcher/app/build.gradle.kts
+          # RowScope/ColumnScope expose weight as a receiver extension.
+          sed -i '/^import androidx\.compose\.foundation\.layout\.weight$/d' \
+            Zuno-Launcher/app/src/main/java/com/mm2vault/zunolauncher/ui/ZunoLauncherScreen.kt
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -92,47 +98,6 @@ jobs:
           if [ -d "$ANDROID_HOME/platforms/android-37.0" ] && [ ! -e "$ANDROID_HOME/platforms/android-37" ]; then
             ln -s android-37.0 "$ANDROID_HOME/platforms/android-37"
           fi
-
-      - name: Patch Compose dependency resource and Kotlin import
-        shell: bash
-        working-directory: Zuno-Launcher
-        run: |
-          set -euo pipefail
-          # weight is a RowScope/ColumnScope member extension; importing it directly
-          # exposes Compose's internal parent-data property on current releases.
-          sed -i '/^import androidx\.compose\.foundation\.layout\.weight$/d' app/src/main/java/com/mm2vault/zunolauncher/ui/ZunoLauncherScreen.kt
-
-          # Resolve and transform Compose UI once so its localized AAR resource is cached.
-          set +e
-          gradle --no-configuration-cache --no-daemon :app:mergeDebugResources
-          warm_status=$?
-          set -e
-          echo "Compose resource warm-up exit: $warm_status" >> "$GITHUB_STEP_SUMMARY"
-
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          import sys
-
-          cache = Path.home() / ".gradle" / "caches" / "9.6.0" / "transforms"
-          candidates = [
-              path for path in cache.rglob("values-tr.xml")
-              if "transformed/ui/res/values-tr/" in path.as_posix()
-          ]
-          if not candidates:
-              raise SystemExit(f"Compose UI Turkish resource was not found. Cache exists: {cache.exists()}")
-
-          for path in candidates:
-              # Drop only Compose UI's dependency-owned Turkish translations. The
-              # launcher keeps its own values-tr strings; AndroidX falls back to
-              # the dependency's default resources for its internal labels.
-              lines = path.read_text(encoding="utf-8").splitlines()
-              print(f"Compose UI Turkish resource removed: {path} ({len(lines)} lines)")
-              print("Original resource line 7:", repr(lines[6]) if len(lines) >= 7 else "<missing>")
-              path.unlink()
-
-          print("Removed only Compose UI dependency values-tr resources; app-owned translations are unchanged.")
-          PY
 
       - name: Run unit tests and build debug APK
         working-directory: Zuno-Launcher
