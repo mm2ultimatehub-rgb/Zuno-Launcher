@@ -7,6 +7,7 @@ on:
       - ".source/**"
       - "Zuno-Launcher/**"
       - ".github/workflows/android.yml"
+      - ".github/scripts/**"
       - "README.md"
   pull_request:
     branches: ["main"]
@@ -24,7 +25,7 @@ on:
         default: false
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: zuno-launcher-android-${{ github.ref }}
@@ -43,53 +44,23 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cat .source/part-*.b64 | base64 --decode > "$RUNNER_TEMP/zuno-launcher.tar.zst"
-          echo "838163ccac49a9288e5522bcaaf215d52a3e182d4f402a38ee59c89b27e92bbf  $RUNNER_TEMP/zuno-launcher.tar.zst" | sha256sum --check
-          if ! command -v zstd >/dev/null 2>&1; then
-            sudo apt-get update
-            sudo apt-get install -y zstd
+          if [ ! -f Zuno-Launcher/app/build.gradle.kts ]; then
+            cat .source/part-*.b64 | base64 --decode > "$RUNNER_TEMP/zuno-launcher.tar.zst"
+            echo "838163ccac49a9288e5522bcaaf215d52a3e182d4f402a38ee59c89b27e92bbf  $RUNNER_TEMP/zuno-launcher.tar.zst" | sha256sum --check
+            if ! command -v zstd >/dev/null 2>&1; then
+              sudo apt-get update
+              sudo apt-get install -y zstd
+            fi
+            zstd --decompress --force "$RUNNER_TEMP/zuno-launcher.tar.zst" -o "$RUNNER_TEMP/zuno-launcher.tar"
+            tar -xf "$RUNNER_TEMP/zuno-launcher.tar"
+          else
+            echo "Using the tracked Android Studio project."
           fi
-          zstd --decompress --force "$RUNNER_TEMP/zuno-launcher.tar.zst" -o "$RUNNER_TEMP/zuno-launcher.tar"
-          tar -xf "$RUNNER_TEMP/zuno-launcher.tar"
           test -f Zuno-Launcher/app/build.gradle.kts
           test -f Zuno-Launcher/app/src/main/AndroidManifest.xml
 
-      - name: Upload restored Android source for inspection
-        uses: actions/upload-artifact@v4
-        with:
-          name: zuno-launcher-source
-          path: Zuno-Launcher/
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: Pin Compose to stable BOM and clean Kotlin import
-        shell: bash
-        run: |
-          set -euo pipefail
-          # The source archive used the 2026.07.00 alpha BOM. Pin it to the
-          # published stable 2026.06.01 BOM (Compose 1.11.4 line).
-          sed -i \
-            -e 's/compose-bom:2026.09.00/compose-bom:2026.06.01/g' \
-            -e 's/compose-bom:2026.07.00/compose-bom:2026.06.01/g' \
-            Zuno-Launcher/app/build.gradle.kts
-          grep -q 'compose-bom:2026.06.01' Zuno-Launcher/app/build.gradle.kts
-          # RowScope/ColumnScope expose weight as a receiver extension.
-          sed -i '/^import androidx\.compose\.foundation\.layout\.weight$/d' \
-            Zuno-Launcher/app/src/main/java/com/mm2vault/zunolauncher/ui/ZunoLauncherScreen.kt
-          # Avoid the unescaped apostrophe in this Turkish Android string resource.
-          sed -i "s/Zuno Launcher'ı seç/Zuno Launcher seçeneğini seç/" \
-            Zuno-Launcher/app/src/main/res/values-tr/strings.xml
-          grep -q 'Zuno Launcher seçeneğini seç' \
-            Zuno-Launcher/app/src/main/res/values-tr/strings.xml
-
-      - name: Upload restored Android source snapshot
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: zuno-launcher-source-snapshot
-          path: Zuno-Launcher/
-          if-no-files-found: error
-          retention-days: 3
+      - name: Prepare Zuno Launcher 0.2.0 source
+        run: python3 .github/scripts/prepare_android_project.py
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -108,7 +79,25 @@ jobs:
           gradle --no-daemon wrapper --gradle-version 9.6.0 --distribution-type bin
           test -s gradle/wrapper/gradle-wrapper.jar
 
-      - name: Upload Android Studio project snapshot
+      - name: Persist complete Android Studio project in repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Keep generated outputs out of source control and project downloads.
+          rm -rf Zuno-Launcher/.gradle Zuno-Launcher/build Zuno-Launcher/app/build
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ] && [ "$GITHUB_REF_NAME" = "main" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add Zuno-Launcher
+            if ! git diff --cached --quiet; then
+              git commit -m "Add complete Zuno Launcher 0.2.0 Android Studio project"
+              git push origin HEAD:main
+            fi
+          else
+            echo "Source persistence is skipped for pull-request builds."
+          fi
+
+      - name: Upload complete Android Studio project
         uses: actions/upload-artifact@v4
         with:
           name: zuno-launcher-project
@@ -175,7 +164,7 @@ jobs:
             echo "## Zuno Launcher APK"
             echo "- Debug APK: build succeeded"
             echo "- Package ID: `com.mm2vault.zunolauncher.debug`"
-            echo "- Version: `0.1.0-debug`"
+            echo "- Version: `0.2.0-debug`"
             echo "- Download: use the **zuno-launcher-debug** artifact"
           } >> "$GITHUB_STEP_SUMMARY"
 
