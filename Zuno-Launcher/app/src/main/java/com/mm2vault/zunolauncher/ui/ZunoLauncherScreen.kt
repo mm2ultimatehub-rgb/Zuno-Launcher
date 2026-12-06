@@ -208,11 +208,18 @@ fun ZunoLauncherScreen(
         if (apps.isNotEmpty()) {
             val installed = apps.mapTo(HashSet()) { it.packageName }
             if (!workspaceReady) {
-                val initialPackages = apps.asSequence()
-                    .filterNot { it.packageName == context.packageName }
-                    .take(5)
-                    .map { HomeWorkspace.APP_PREFIX + it.packageName }
-                    .toList()
+                val legacyFavorites = preferences.getStringSet(KEY_FAVORITES, null)
+                    ?.filter { it in installed }
+                    .orEmpty()
+                val initialPackages = if (legacyFavorites.isNotEmpty()) {
+                    legacyFavorites.take(5)
+                } else {
+                    apps.asSequence()
+                        .filterNot { it.packageName == context.packageName }
+                        .take(5)
+                        .map { it.packageName }
+                        .toList()
+                }.map { HomeWorkspace.APP_PREFIX + it }
                 homePages = listOf(initialPackages, emptyList(), emptyList())
                 workspaceReady = true
             } else {
