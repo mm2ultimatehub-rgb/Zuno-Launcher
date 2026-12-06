@@ -28,13 +28,13 @@ object HomeWorkspace {
                     token.startsWith(APP_PREFIX) || token.startsWith(FOLDER_PREFIX)
                 }
                 .distinct()
-                .take(12)
+                .take(5)
         }
     }
 
     fun encodePages(pages: List<List<String>>): String =
         List(PAGE_COUNT) { index ->
-            pages.getOrNull(index).orEmpty().distinct().take(12).joinToString(",")
+            pages.getOrNull(index).orEmpty().distinct().take(5).joinToString(",")
         }.joinToString(";")
 
     fun decodeFolders(encoded: String?): List<LauncherFolder> {
@@ -77,7 +77,7 @@ object HomeWorkspace {
         if (pageIndex !in 0 until PAGE_COUNT) return mutable.map { it.toList() }
         val alreadyOnCurrent = token in mutable[pageIndex]
         mutable.forEach { it.remove(token) }
-        if (!alreadyOnCurrent && mutable[pageIndex].size < 12) mutable[pageIndex].add(token)
+        if (!alreadyOnCurrent && mutable[pageIndex].size < 5) mutable[pageIndex].add(token)
         return mutable.map { it.toList() }
     }
 
@@ -142,7 +142,9 @@ object HomeWorkspace {
         folders: List<LauncherFolder>,
         installedPackages: Set<String>
     ): List<List<String>> {
-        val folderIds = folders.mapTo(HashSet()) { it.id }
+        val folderIds = folders
+            .filter { folder -> folder.packageNames.count { it in installedPackages } >= 2 }
+            .mapTo(HashSet()) { it.id }
         return normalizedPages(pages).map { page ->
             page.filter { token ->
                 when {
