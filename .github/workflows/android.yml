@@ -63,7 +63,11 @@ jobs:
           set -euo pipefail
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           test -x "$SDKMANAGER"
+          # sdkmanager can exit after all licenses are accepted; yes then gets SIGPIPE.
+          # Disable pipefail only for this pipeline, while preserving sdkmanager's exit code.
+          set +o pipefail
           yes | "$SDKMANAGER" --licenses >/dev/null
+          set -o pipefail
           "$SDKMANAGER" --install "platforms;android-37.0" "build-tools;37.0.0" "platform-tools"
           # Some AGP releases still resolve compileSdk 37 via the legacy android-37 folder name.
           if [ -d "$ANDROID_HOME/platforms/android-37.0" ] && [ ! -e "$ANDROID_HOME/platforms/android-37" ]; then
