@@ -102,6 +102,20 @@ jobs:
         with:
           gradle-version: "9.6.0"
 
+      - name: Generate Gradle wrapper
+        working-directory: Zuno-Launcher
+        run: |
+          gradle --no-daemon wrapper --gradle-version 9.6.0 --distribution-type bin
+          test -s gradle/wrapper/gradle-wrapper.jar
+
+      - name: Upload Android Studio project snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: zuno-launcher-project
+          path: Zuno-Launcher/
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Install Android SDK packages from the runner image
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
