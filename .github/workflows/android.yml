@@ -3,8 +3,18 @@ name: Android build
 on:
   push:
     branches: ["main"]
+    paths:
+      - ".source/**"
+      - "Zuno-Launcher/**"
+      - ".github/workflows/android.yml"
+      - "README.md"
   pull_request:
     branches: ["main"]
+    paths:
+      - ".source/**"
+      - "Zuno-Launcher/**"
+      - ".github/workflows/android.yml"
+      - "README.md"
   workflow_dispatch:
     inputs:
       include_release:
