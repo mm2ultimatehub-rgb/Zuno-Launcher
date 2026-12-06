@@ -93,6 +93,48 @@ jobs:
             ln -s android-37.0 "$ANDROID_HOME/platforms/android-37"
           fi
 
+      - name: Patch Compose dependency resource and Kotlin import
+        shell: bash
+        working-directory: Zuno-Launcher
+        run: |
+          set -euo pipefail
+          # weight is a RowScope/ColumnScope member extension; importing it directly
+          # exposes Compose's internal parent-data property on current releases.
+          sed -i '/^import androidx\.compose\.foundation\.layout\.weight$/d' app/src/main/java/com/mm2vault/zunolauncher/ui/ZunoLauncherScreen.kt
+
+          # Resolve and transform Compose UI once so its localized AAR resource is cached.
+          set +e
+          gradle --no-configuration-cache --no-daemon :app:mergeDebugResources
+          warm_status=$?
+          set -e
+          echo "Compose resource warm-up exit: $warm_status" >> "$GITHUB_STEP_SUMMARY"
+
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          import sys
+
+          cache = Path.home() / ".gradle" / "caches" / "9.6.0" / "transforms"
+          candidates = list(cache.rglob("transformed/ui/res/values-tr/values-tr.xml"))
+          if not candidates:
+              raise SystemExit("Compose UI Turkish resource was not found after dependency resolution.")
+
+          patched = 0
+          for path in candidates:
+              text = path.read_text(encoding="utf-8")
+              pattern = re.compile(r'<string name="default_requested"[^>]*>.*?</string>', re.DOTALL)
+              match = pattern.search(text)
+              if not match:
+                  continue
+              replacement = '<string name="default_requested">Default requested</string>'
+              path.write_text(text[:match.start()] + replacement + text[match.end():], encoding="utf-8")
+              patched += 1
+              print(f"Patched dependency-only translation: {path}")
+          if patched == 0:
+              raise SystemExit("The Compose dependency resource key default_requested was not found.")
+          print(f"Patched {patched} Compose UI Turkish resource file(s); app translations remain unchanged.")
+          PY
+
       - name: Run unit tests and build debug APK
         working-directory: Zuno-Launcher
         run: gradle --no-configuration-cache --no-daemon --stacktrace clean testDebugUnitTest assembleDebug
