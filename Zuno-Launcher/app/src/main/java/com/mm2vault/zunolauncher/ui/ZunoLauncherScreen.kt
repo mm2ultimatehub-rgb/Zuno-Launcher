@@ -168,12 +168,22 @@ fun ZunoLauncherScreen(
     val accent by animateColorAsState(Accents[accentIndex], tween(500), label = "zunoAccent")
 
     LaunchedEffect(apps.size) {
-        if (!preferences.contains(KEY_FAVORITES) && apps.isNotEmpty()) {
-            favorites = apps.asSequence()
-                .filterNot { it.packageName == context.packageName }
-                .take(5)
-                .map { it.packageName }
-                .toSet()
+        if (apps.isNotEmpty()) {
+            if (!preferences.contains(KEY_FAVORITES)) {
+                favorites = apps.asSequence()
+                    .filterNot { it.packageName == context.packageName }
+                    .take(5)
+                    .map { it.packageName }
+                    .toSet()
+            }
+            if (!preferences.contains(KEY_HOME_PAGES)) {
+                val initialPackages = apps.asSequence()
+                    .filterNot { it.packageName == context.packageName }
+                    .take(5)
+                    .map { HomeWorkspace.APP_PREFIX + it.packageName }
+                    .toList()
+                homePages = listOf(initialPackages, emptyList(), emptyList())
+            }
         }
     }
     LaunchedEffect(favorites, apps.isNotEmpty()) {
@@ -356,6 +366,10 @@ private fun HomePage(
     var dragOffset by remember { mutableStateOf(Offset.Zero) }
     var draggingKey by remember { mutableStateOf<String?>(null) }
     var itemCenters by remember { mutableStateOf<Map<String, Offset>>(emptyMap()) }
+    LaunchedEffect(items) {
+        val visibleKeys = items.take(5).mapTo(HashSet()) { it.key }
+        itemCenters = itemCenters.filterKeys { it in visibleKeys }
+    }
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     LaunchedEffect(Unit) {
         // The clock displays minutes, so update at the next minute boundary rather than
