@@ -207,6 +207,14 @@ private fun AppIconImage(app: LauncherApp, modifier: Modifier = Modifier, motion
     "Async app icon loading",
 )
 ui = ui.replace('Text(label, color = Muted, fontSize = 8.sp, maxLines = 1)', 'Text(label, color = Muted, fontSize = 9.sp, maxLines = 1)')
+if "val loadedImage = image" not in ui:
+    ui = ui.replace(
+        '    val transition = rememberInfiniteTransition(label = "appIconIdle")',
+        '    val loadedImage = image\\n    val transition = rememberInfiniteTransition(label = "appIconIdle")',
+        1,
+    )
+ui = ui.replace("        if (image != null) {", "        if (loadedImage != null) {")
+ui = ui.replace("                bitmap = image,", "                bitmap = loadedImage,")
 UI.write_text(ui, encoding="utf-8")
 
 repo = REPO.read_text(encoding="utf-8")
