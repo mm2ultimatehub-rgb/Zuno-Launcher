@@ -115,17 +115,22 @@ jobs:
           import sys
 
           cache = Path.home() / ".gradle" / "caches" / "9.6.0" / "transforms"
-          candidates = list(cache.rglob("transformed/ui/res/values-tr/values-tr.xml"))
+          candidates = [
+              path for path in cache.rglob("values-tr.xml")
+              if "transformed/ui/res/values-tr/" in path.as_posix()
+          ]
           if not candidates:
-              raise SystemExit("Compose UI Turkish resource was not found after dependency resolution.")
+              raise SystemExit(f"Compose UI Turkish resource was not found. Cache exists: {cache.exists()}")
 
           patched = 0
           for path in candidates:
               text = path.read_text(encoding="utf-8")
-              pattern = re.compile(r'<string name="default_requested"[^>]*>.*?</string>', re.DOTALL)
+              pattern = re.compile(r'<string\\s+name="default_requested"[^>]*>.*?</string>', re.DOTALL)
               match = pattern.search(text)
               if not match:
+                  print(f"Key not matched in {path}; first lines: {text[:700]!r}")
                   continue
+              print(f"Original dependency string: {match.group(0)!r}")
               replacement = '<string name="default_requested">Default requested</string>'
               path.write_text(text[:match.start()] + replacement + text[match.end():], encoding="utf-8")
               patched += 1
