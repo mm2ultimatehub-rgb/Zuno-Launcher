@@ -18,4 +18,9 @@
     <string name="hold_to_pin">Hold an app to pin or unpin it</string>
     <string name="default_requested">Choose Zuno Launcher in the system dialog</string>
     <string name="no_favorites_found">No favorite apps yet</string>
+    <string name="home_page_title">HOME PAGE %1$d / %2$d</string>
+    <string name="drag_to_arrange">Drag to reorder · drop on an app to create a folder</string>
+    <string name="empty_home_page">This page is empty. Open all apps and hold an app to add it here.</string>
+    <string name="folder">Folder</string>
+    <string name="folder_apps_count">%1$d apps in this folder</string>
 </resources>
