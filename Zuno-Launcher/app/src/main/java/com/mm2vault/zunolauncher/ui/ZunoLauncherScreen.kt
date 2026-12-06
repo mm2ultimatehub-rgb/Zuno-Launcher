@@ -3,6 +3,9 @@
 package com.mm2vault.zunolauncher.ui
 
 import android.content.SharedPreferences
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
+import android.os.BatteryManager
 import android.content.Intent
 import android.net.Uri
 import android.content.ComponentName
@@ -68,13 +71,17 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -105,6 +112,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
+import androidx.core.content.ContextCompat
 import com.mm2vault.zunolauncher.R
 import com.mm2vault.zunolauncher.data.LauncherApp
 import com.mm2vault.zunolauncher.data.HomeWorkspace
@@ -121,15 +129,72 @@ import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.sin
 
-private val Night = Color(0xFF070A10)
-private val SoftWhite = Color(0xFFEAF3FA)
-private val Muted = Color(0xFF98A7B9)
+private val Night = Color(0xFF0B1214)
+private val SoftWhite = Color(0xFFE6F2F2)
+private val Muted = Color(0xFF84A0A0)
 private val Accents = listOf(
-    Color(0xFF78E8FF),
-    Color(0xFFB69AFF),
-    Color(0xFFFF93B7),
-    Color(0xFF9BE6C2)
+    Color(0xFFA3F0F0),
+    Color(0xFFFFB454),
+    Color(0xFFFF9DB8),
+    Color(0xFF9CCAFF),
+    Color(0xFFA6F0A6),
+    Color(0xFFCCB4FF)
 )
+
+private val LocalLauncherIconShape = staticCompositionLocalOf { "star" }
+private val LocalLiquidStyle = staticCompositionLocalOf { true }
+private val LocalWaveStrength = staticCompositionLocalOf { 0.5f }
+private val LocalAnimationSpeed = staticCompositionLocalOf { 1f }
+private val LocalLauncherAccent = staticCompositionLocalOf { Color(0xFFA3F0F0) }
+
+private class LauncherIconShape(private val kind: String) : androidx.compose.ui.graphics.Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+        density: androidx.compose.ui.unit.Density
+    ): androidx.compose.ui.graphics.Outline {
+        val bounds = androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height)
+        if (kind == "circle") {
+            val circle = Path().apply { addOval(bounds) }
+            return androidx.compose.ui.graphics.Outline.Generic(circle)
+        }
+        if (kind == "pill") {
+            val round = androidx.compose.ui.geometry.RoundRect(
+                bounds,
+                androidx.compose.ui.geometry.CornerRadius(size.minDimension / 2f)
+            )
+            return androidx.compose.ui.graphics.Outline.Rounded(round)
+        }
+        val points = when (kind) {
+            "star" -> 10
+            "sun" -> 16
+            "pentagon" -> 5
+            "hexagon" -> 6
+            "triangle" -> 3
+            "square" -> 4
+            else -> 10
+        }
+        val path = Path()
+        val centerX = size.width / 2f
+        val centerY = size.height / 2f
+        val radius = size.minDimension * 0.48f
+        for (index in 0 until points) {
+            val angle = -Math.PI / 2.0 + Math.PI * 2.0 * index / points
+            val inner = when (kind) {
+                "star" -> index % 2 == 1
+                "sun" -> index % 2 == 1
+                else -> false
+            }
+            val innerScale = if (kind == "star") 0.70f else 0.88f
+            val r = radius * if (inner) innerScale else 1f
+            val x = centerX + kotlin.math.cos(angle).toFloat() * r
+            val y = centerY + kotlin.math.sin(angle).toFloat() * r
+            if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        path.close()
+        return androidx.compose.ui.graphics.Outline.Generic(path)
+    }
+}
 
 private data class HomeShortcut(
     val key: String,
@@ -162,6 +227,10 @@ fun ZunoLauncherScreen(
     var iconScale by remember { mutableFloatStateOf(preferences.getFloat(KEY_ICON_SCALE, 1f)) }
     var homeGridColumns by remember { mutableStateOf(preferences.getInt(KEY_HOME_GRID_COLUMNS, 4).coerceIn(3, 5)) }
     var drawerSortDescending by remember { mutableStateOf(preferences.getBoolean(KEY_DRAWER_SORT_DESCENDING, false)) }
+    var liquidStyle by remember { mutableStateOf(preferences.getBoolean(KEY_LIQUID_STYLE, true)) }
+    var iconShape by remember { mutableStateOf(preferences.getString(KEY_ICON_SHAPE, "star") ?: "star") }
+    var animationSpeed by remember { mutableFloatStateOf(preferences.getFloat(KEY_ANIMATION_SPEED, 1f).coerceIn(0.5f, 2f)) }
+    var waveStrength by remember { mutableFloatStateOf(preferences.getFloat(KEY_WAVE_STRENGTH, 0.5f).coerceIn(0f, 1f)) }
     var motionEnabled by remember { mutableStateOf(preferences.getBoolean(KEY_MOTION, true)) }
     var accentIndex by remember { mutableStateOf(preferences.getInt(KEY_ACCENT, 0).coerceIn(0, Accents.lastIndex)) }
     var currentHomePage by remember { mutableStateOf(preferences.getInt(KEY_CURRENT_HOME_PAGE, 0).coerceIn(0, HomeWorkspace.PAGE_COUNT - 1)) }
@@ -207,6 +276,18 @@ fun ZunoLauncherScreen(
     }
     LaunchedEffect(drawerSortDescending) {
         preferences.edit().putBoolean(KEY_DRAWER_SORT_DESCENDING, drawerSortDescending).apply()
+    }
+    LaunchedEffect(liquidStyle) {
+        preferences.edit().putBoolean(KEY_LIQUID_STYLE, liquidStyle).apply()
+    }
+    LaunchedEffect(iconShape) {
+        preferences.edit().putString(KEY_ICON_SHAPE, iconShape).apply()
+    }
+    LaunchedEffect(animationSpeed) {
+        preferences.edit().putFloat(KEY_ANIMATION_SPEED, animationSpeed.coerceIn(0.5f, 2f)).apply()
+    }
+    LaunchedEffect(waveStrength) {
+        preferences.edit().putFloat(KEY_WAVE_STRENGTH, waveStrength.coerceIn(0f, 1f)).apply()
     }
     LaunchedEffect(motionEnabled) {
         preferences.edit().putBoolean(KEY_MOTION, motionEnabled).apply()
@@ -327,6 +408,13 @@ fun ZunoLauncherScreen(
         homePages = HomeWorkspace.moveEntry(homePages, currentHomePage, dragged, target)
     }
 
+    CompositionLocalProvider(
+        LocalLauncherIconShape provides iconShape,
+        LocalLiquidStyle provides liquidStyle,
+        LocalWaveStrength provides waveStrength,
+        LocalAnimationSpeed provides animationSpeed,
+        LocalLauncherAccent provides accent
+    ) {
     Box(modifier = Modifier.fillMaxSize().background(Color.Transparent)) {
         AmbientBackground(accent = accent, motionEnabled = motionEnabled)
 
@@ -418,6 +506,14 @@ fun ZunoLauncherScreen(
             LauncherSettingsSheet(
                 iconScale = iconScale,
                 onIconScaleChange = { iconScale = it },
+                liquidStyle = liquidStyle,
+                onLiquidStyleChange = { liquidStyle = it },
+                iconShape = iconShape,
+                onIconShapeChange = { iconShape = it },
+                animationSpeed = animationSpeed,
+                onAnimationSpeedChange = { animationSpeed = it },
+                waveStrength = waveStrength,
+                onWaveStrengthChange = { waveStrength = it },
                 homeGridColumns = homeGridColumns,
                 onHomeGridColumnsChange = { homeGridColumns = it.coerceIn(3, 5) },
                 motionEnabled = motionEnabled,
@@ -491,6 +587,7 @@ fun ZunoLauncherScreen(
                 onDismiss = { selectedApp = null }
             )
         }
+    }
     }
 }
 
@@ -581,7 +678,7 @@ private fun HomePage(
             )
         }
 
-        Spacer(Modifier.height(38.dp))
+        Spacer(Modifier.height(20.dp))
         Text(
             text = stringResource(R.string.your_space),
             color = accent.copy(alpha = 0.92f),
@@ -590,26 +687,7 @@ private fun HomePage(
             letterSpacing = 2.8.sp
         )
         Spacer(Modifier.height(10.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = time,
-                    color = SoftWhite,
-                    fontSize = 58.sp,
-                    lineHeight = 62.sp,
-                    fontWeight = FontWeight.Light,
-                    letterSpacing = (-2.5).sp
-                )
-                Text(
-                    text = date,
-                    color = Muted,
-                    fontSize = 10.sp,
-                    letterSpacing = 1.5.sp,
-                    fontWeight = FontWeight.Medium
-                )
-            }
-            OrbitalClockMark(accent = accent, motionEnabled = motionEnabled)
-        }
+        LiquidClockCard(time = time, date = date, accent = accent, motionEnabled = motionEnabled)
 
         Spacer(Modifier.height(30.dp))
         SearchSurface(accent = accent, onClick = onOpenDrawer)
@@ -767,6 +845,149 @@ private fun HomePage(
             }
         }
         Spacer(Modifier.height(10.dp))
+    }
+}
+
+@Composable
+private fun LiquidClockCard(
+    time: String,
+    date: String,
+    accent: Color,
+    motionEnabled: Boolean
+) {
+    val context = LocalContext.current
+    var batteryPercent by remember { mutableIntStateOf(0) }
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: android.content.Context?, intent: Intent?) {
+                if (intent == null) return
+                val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+                val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+                if (level >= 0 && scale > 0) {
+                    batteryPercent = (level * 100 / scale).coerceIn(0, 100)
+                }
+            }
+        }
+        ContextCompat.registerReceiver(
+            context,
+            receiver,
+            IntentFilter(Intent.ACTION_BATTERY_CHANGED),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        onDispose { runCatching { context.unregisterReceiver(receiver) } }
+    }
+    val speed = LocalAnimationSpeed.current
+    val waveStrength = LocalWaveStrength.current
+    val liquidStyle = LocalLiquidStyle.current
+    val transition = rememberInfiniteTransition(label = "liquidClockWave")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = (Math.PI * 2.0).toFloat(),
+        animationSpec = infiniteRepeatable(
+            tween((4_600f / speed).toInt().coerceAtLeast(700), easing = FastOutSlowInEasing),
+            RepeatMode.Restart
+        ),
+        label = "liquidClockPhase"
+    )
+    val cardShape = RoundedCornerShape(30.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(154.dp)
+            .shadow(18.dp, cardShape, clip = false)
+            .clip(cardShape)
+            .background(
+                Brush.linearGradient(
+                    listOf(Color(0xFF142629), Color(0xFF102023), Color(0xFF0D191B))
+                )
+            )
+            .border(
+                1.dp,
+                Brush.linearGradient(listOf(Color.White.copy(alpha = 0.19f), Color.White.copy(alpha = 0.025f))),
+                cardShape
+            )
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val level = (batteryPercent / 100f).coerceIn(0f, 1f)
+            if (liquidStyle && level > 0.01f) {
+                val baseY = size.height * (1f - level)
+                val amplitude = size.height * 0.035f * waveStrength * if (motionEnabled) 1f else 0f
+                val path = Path().apply {
+                    moveTo(0f, size.height)
+                    lineTo(0f, baseY)
+                    for (step in 0..36) {
+                        val u = step / 36f
+                        lineTo(
+                            size.width * u,
+                            baseY + kotlin.math.sin(u * Math.PI * 2.0 + phase).toFloat() * amplitude
+                        )
+                    }
+                    lineTo(size.width, size.height)
+                    close()
+                }
+                drawPath(
+                    path,
+                    Brush.verticalGradient(
+                        colors = listOf(accent.copy(alpha = 0.23f), accent.copy(alpha = 0.07f)),
+                        startY = baseY.coerceAtLeast(0f),
+                        endY = size.height
+                    )
+                )
+                drawLine(
+                    accent.copy(alpha = 0.48f),
+                    Offset(0f, baseY),
+                    Offset(size.width, baseY),
+                    1.dp.toPx()
+                )
+            }
+            drawCircle(
+                Brush.radialGradient(
+                    listOf(accent.copy(alpha = 0.12f), Color.Transparent),
+                    center = Offset(size.width * 0.92f, size.height * 0.12f),
+                    radius = size.width * 0.72f
+                ),
+                radius = size.width * 0.72f,
+                center = Offset(size.width * 0.92f, size.height * 0.12f)
+            )
+        }
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    date.uppercase(Locale.getDefault()),
+                    color = Muted,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 1.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                GlassSurface(
+                    modifier = Modifier.height(29.dp),
+                    shape = RoundedCornerShape(999.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        stringResource(R.string.battery_percent, batteryPercent),
+                        color = SoftWhite,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 11.dp)
+                    )
+                }
+            }
+            Text(
+                time,
+                color = SoftWhite,
+                fontSize = 57.sp,
+                lineHeight = 61.sp,
+                fontWeight = FontWeight.Light,
+                letterSpacing = (-2.7).sp
+            )
+        }
     }
 }
 
@@ -1044,7 +1265,7 @@ private fun FolderContentsSheet(
     var nameDraft by remember(folder.id, folder.name) { mutableStateOf(folder.name) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF111925),
+        containerColor = Color(0xFF102023),
         contentColor = SoftWhite,
         dragHandle = {
             Box(
@@ -1161,6 +1382,12 @@ private fun FolderAppTile(
 
 @Composable
 private fun AppIconImage(app: LauncherApp, modifier: Modifier = Modifier, motionEnabled: Boolean) {
+    val iconShapeKind = LocalLauncherIconShape.current
+    val frameShape = remember(iconShapeKind) { LauncherIconShape(iconShapeKind) }
+    val liquidStyle = LocalLiquidStyle.current
+    val waveStrength = LocalWaveStrength.current
+    val animationSpeed = LocalAnimationSpeed.current
+    val accent = LocalLauncherAccent.current
     val context = LocalContext.current
     val image by produceState<ImageBitmap?>(
         initialValue = null,
@@ -1183,7 +1410,7 @@ private fun AppIconImage(app: LauncherApp, modifier: Modifier = Modifier, motion
     val idleScale by transition.animateFloat(
         initialValue = 1f,
         targetValue = if (motionEnabled) 1.025f else 1f,
-        animationSpec = infiniteRepeatable(tween(2_700, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween((2_700f / animationSpeed).toInt().coerceAtLeast(650), easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "appIconBreath"
     )
     val scale by animateFloatAsState(
@@ -1195,17 +1422,38 @@ private fun AppIconImage(app: LauncherApp, modifier: Modifier = Modifier, motion
     Box(
         modifier = modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .shadow(12.dp, RoundedCornerShape(21.dp), clip = false)
-            .clip(RoundedCornerShape(21.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF263448), Color(0xFF101722))))
-            .border(0.8.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(21.dp)),
+            .shadow(12.dp, frameShape, clip = false)
+            .clip(frameShape)
+            .background(
+                if (liquidStyle) Brush.linearGradient(listOf(Color(0xFF1A3638), Color(0xFF102427), Color(0xFF0E1B1D)))
+                else Brush.linearGradient(listOf(Color(0xFF172729), Color(0xFF101D1F)))
+            )
+            .border(0.9.dp, Color.White.copy(alpha = 0.17f), frameShape),
         contentAlignment = Alignment.Center
     ) {
+        if (liquidStyle) {
+            Canvas(Modifier.fillMaxSize()) {
+                val phase = if (motionEnabled) System.nanoTime() / 1_000_000_000f * animationSpeed else 0f
+                val baseY = size.height * 0.72f
+                val amplitude = size.height * 0.035f * waveStrength
+                val path = Path().apply {
+                    moveTo(0f, size.height)
+                    lineTo(0f, baseY)
+                    for (step in 0..24) {
+                        val u = step / 24f
+                        lineTo(size.width * u, baseY + kotlin.math.sin(u * Math.PI * 2.0 + phase).toFloat() * amplitude)
+                    }
+                    lineTo(size.width, size.height)
+                    close()
+                }
+                drawPath(path, accent.copy(alpha = 0.16f))
+            }
+        }
         if (loadedImage != null) {
             androidx.compose.foundation.Image(
                 bitmap = loadedImage,
                 contentDescription = app.label,
-                modifier = Modifier.fillMaxSize().padding(2.dp).clip(RoundedCornerShape(18.dp))
+                modifier = Modifier.fillMaxSize(0.76f).clip(RoundedCornerShape(12.dp))
             )
         } else {
             Text(app.label.take(1).uppercase(), color = SoftWhite, fontSize = 25.sp, fontWeight = FontWeight.SemiBold)
@@ -1476,7 +1724,7 @@ private fun GlassSurface(
             .clip(shape)
             .background(
                 Brush.linearGradient(
-                    listOf(Color(0xCC273345), Color(0xA616202E), Color(0xB20E1622))
+                    listOf(Color(0xD01A3032), Color(0xB0142426), Color(0xCC0D191B))
                 )
             )
             .border(
@@ -1494,6 +1742,14 @@ private fun GlassSurface(
 private fun LauncherSettingsSheet(
     iconScale: Float,
     onIconScaleChange: (Float) -> Unit,
+    liquidStyle: Boolean,
+    onLiquidStyleChange: (Boolean) -> Unit,
+    iconShape: String,
+    onIconShapeChange: (String) -> Unit,
+    animationSpeed: Float,
+    onAnimationSpeedChange: (Float) -> Unit,
+    waveStrength: Float,
+    onWaveStrengthChange: (Float) -> Unit,
     homeGridColumns: Int,
     onHomeGridColumnsChange: (Int) -> Unit,
     motionEnabled: Boolean,
@@ -1510,7 +1766,7 @@ private fun LauncherSettingsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color(0xFF111925),
+        containerColor = Color(0xFF102023),
         contentColor = SoftWhite,
         dragHandle = {
             Box(Modifier.padding(top = 12.dp, bottom = 7.dp).size(width = 38.dp, height = 4.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.26f)))
@@ -1532,6 +1788,70 @@ private fun LauncherSettingsSheet(
                     Text("${(iconScale * 100).toInt()}%", color = Accents[accentIndex], fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Slider(value = iconScale, onValueChange = onIconScaleChange, valueRange = 0.82f..1.22f)
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text(stringResource(R.string.visual_style), color = SoftWhite, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = liquidStyle,
+                        onClick = { onLiquidStyleChange(true) },
+                        label = { Text(stringResource(R.string.liquid_style), fontSize = 11.sp) }
+                    )
+                    FilterChip(
+                        selected = !liquidStyle,
+                        onClick = { onLiquidStyleChange(false) },
+                        label = { Text(stringResource(R.string.flat_style), fontSize = 11.sp) }
+                    )
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text(stringResource(R.string.icon_shape), color = SoftWhite, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                val shapeOptions = listOf(
+                    "star" to R.string.shape_star,
+                    "sun" to R.string.shape_sun,
+                    "pentagon" to R.string.shape_pentagon,
+                    "hexagon" to R.string.shape_hexagon,
+                    "square" to R.string.shape_square,
+                    "triangle" to R.string.shape_triangle,
+                    "pill" to R.string.shape_pill,
+                    "circle" to R.string.shape_circle
+                )
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(4),
+                    modifier = Modifier.fillMaxWidth().height(104.dp),
+                    userScrollEnabled = false,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    gridItems(shapeOptions, key = { it.first }) { option ->
+                        FilterChip(
+                            selected = iconShape == option.first,
+                            onClick = { onIconShapeChange(option.first) },
+                            label = { Text(stringResource(option.second), fontSize = 9.sp, maxLines = 1) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.animation_speed), color = SoftWhite, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.weight(1f))
+                    Text(String.format(Locale.ROOT, "%.2fx", animationSpeed), color = Accents[accentIndex], fontSize = 11.sp)
+                }
+                Slider(value = animationSpeed, onValueChange = onAnimationSpeedChange, valueRange = 0.5f..2f)
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.wave_height), color = SoftWhite, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.weight(1f))
+                    Text("${(waveStrength * 100).toInt()}%", color = Accents[accentIndex], fontSize = 11.sp)
+                }
+                Slider(value = waveStrength, onValueChange = onWaveStrengthChange, valueRange = 0f..1f)
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1597,6 +1917,21 @@ private fun LauncherSettingsSheet(
             TextButton(onClick = onChooseWallpaper, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.wallpaper), color = SoftWhite)
             }
+            TextButton(
+                onClick = {
+                    onIconScaleChange(1f)
+                    onLiquidStyleChange(true)
+                    onIconShapeChange("star")
+                    onAnimationSpeedChange(1f)
+                    onWaveStrengthChange(0.5f)
+                    onHomeGridColumnsChange(4)
+                    onMotionChange(true)
+                    onAccentChange(0)
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(stringResource(R.string.reset_settings), color = Muted)
+            }
         }
     }
 }
@@ -1618,7 +1953,7 @@ private fun AppActionsSheet(
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF111925),
+        containerColor = Color(0xFF102023),
         contentColor = SoftWhite,
         dragHandle = {
             Box(Modifier.padding(top = 12.dp, bottom = 7.dp).size(width = 38.dp, height = 4.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.26f)))
@@ -1677,7 +2012,7 @@ private fun HiddenAppsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color(0xFF111925),
+        containerColor = Color(0xFF102023),
         contentColor = SoftWhite,
         dragHandle = {
             Box(Modifier.padding(top = 12.dp, bottom = 7.dp).size(width = 38.dp, height = 4.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.26f)))
@@ -1734,6 +2069,10 @@ private const val KEY_HOME_PAGES = "home_pages_v1"
 private const val KEY_HOME_FOLDERS = "home_folders_v1"
 private const val KEY_CURRENT_HOME_PAGE = "current_home_page"
 private const val KEY_ICON_SCALE = "icon_scale"
+private const val KEY_LIQUID_STYLE = "liquid_style_v1"
+private const val KEY_ICON_SHAPE = "icon_shape_v1"
+private const val KEY_ANIMATION_SPEED = "animation_speed_v1"
+private const val KEY_WAVE_STRENGTH = "wave_strength_v1"
 private const val KEY_HOME_GRID_COLUMNS = "home_grid_columns_v1"
 private const val KEY_DRAWER_SORT_DESCENDING = "drawer_sort_descending_v1"
 private const val KEY_MOTION = "motion_enabled"

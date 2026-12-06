@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.0 — Soft Liquid visual direction
+
+- Adopted the deep petrol / seafoam palette from the supplied Yumuşak Launcher reference.
+- Added a live battery-and-clock card with animated liquid level on the home screen.
+- Added selectable liquid/flat icon frames and eight icon silhouettes.
+- Added persisted wave-height and animation-speed controls with a reset action.
+- Preserved real installed app icons, launcher actions, folders and Android system flows.
+
+
 ## 0.10.0 — Favorite app dock
 
 - Added a compact dock with up to three live favorite-app shortcuts.

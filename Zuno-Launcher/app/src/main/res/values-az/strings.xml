@@ -44,4 +44,20 @@
     <string name="sort_apps">Sıralama</string>
     <string name="sort_a_z">A–Z</string>
     <string name="sort_z_a">Z–A</string>
+    <string name="visual_style">Vizual üslub</string>
+    <string name="liquid_style">Maye</string>
+    <string name="flat_style">Sadə</string>
+    <string name="icon_shape">İkon forması</string>
+    <string name="shape_star">Ulduz</string>
+    <string name="shape_sun">Günəş</string>
+    <string name="shape_pentagon">Beşbucaq</string>
+    <string name="shape_hexagon">Altıbucaq</string>
+    <string name="shape_square">Kvadrat</string>
+    <string name="shape_triangle">Üçbucaq</string>
+    <string name="shape_pill">Kapsul</string>
+    <string name="shape_circle">Dairə</string>
+    <string name="animation_speed">Animasiya sürəti</string>
+    <string name="wave_height">Dalğa hündürlüyü</string>
+    <string name="reset_settings">Standartı bərpa et</string>
+    <string name="battery_percent">Batareya %1$d%%</string>
 </resources>

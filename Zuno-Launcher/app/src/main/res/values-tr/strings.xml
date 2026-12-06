@@ -44,4 +44,20 @@
     <string name="sort_apps">Sıralama</string>
     <string name="sort_a_z">A–Z</string>
     <string name="sort_z_a">Z–A</string>
+    <string name="visual_style">Görsel stil</string>
+    <string name="liquid_style">Sıvı</string>
+    <string name="flat_style">Düz</string>
+    <string name="icon_shape">Simge şekli</string>
+    <string name="shape_star">Yıldız</string>
+    <string name="shape_sun">Güneş</string>
+    <string name="shape_pentagon">Beşgen</string>
+    <string name="shape_hexagon">Altıgen</string>
+    <string name="shape_square">Kare</string>
+    <string name="shape_triangle">Üçgen</string>
+    <string name="shape_pill">Kapsül</string>
+    <string name="shape_circle">Daire</string>
+    <string name="animation_speed">Animasyon hızı</string>
+    <string name="wave_height">Dalga yüksekliği</string>
+    <string name="reset_settings">Varsayılana dön</string>
+    <string name="battery_percent">Pil %1$d%%</string>
 </resources>

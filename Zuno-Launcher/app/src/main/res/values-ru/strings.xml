@@ -44,4 +44,20 @@
     <string name="sort_apps">Сортировка</string>
     <string name="sort_a_z">А–Я</string>
     <string name="sort_z_a">Я–А</string>
+    <string name="visual_style">Визуальный стиль</string>
+    <string name="liquid_style">Жидкий</string>
+    <string name="flat_style">Плоский</string>
+    <string name="icon_shape">Форма значка</string>
+    <string name="shape_star">Звезда</string>
+    <string name="shape_sun">Солнце</string>
+    <string name="shape_pentagon">Пятиугольник</string>
+    <string name="shape_hexagon">Шестиугольник</string>
+    <string name="shape_square">Квадрат</string>
+    <string name="shape_triangle">Треугольник</string>
+    <string name="shape_pill">Капсула</string>
+    <string name="shape_circle">Круг</string>
+    <string name="animation_speed">Скорость анимации</string>
+    <string name="wave_height">Высота волны</string>
+    <string name="reset_settings">Сбросить настройки</string>
+    <string name="battery_percent">Батарея %1$d%%</string>
 </resources>
