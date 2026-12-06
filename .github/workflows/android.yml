@@ -54,6 +54,14 @@ jobs:
           test -f Zuno-Launcher/app/build.gradle.kts
           test -f Zuno-Launcher/app/src/main/AndroidManifest.xml
 
+      - name: Upload restored Android source for inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: zuno-launcher-source
+          path: Zuno-Launcher/
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Pin Compose to stable BOM and clean Kotlin import
         shell: bash
         run: |
