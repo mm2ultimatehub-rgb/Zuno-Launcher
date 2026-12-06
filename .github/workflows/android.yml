@@ -74,6 +74,15 @@ jobs:
           grep -q 'Zuno Launcher seçeneğini seç' \
             Zuno-Launcher/app/src/main/res/values-tr/strings.xml
 
+      - name: Upload restored Android source snapshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zuno-launcher-source-snapshot
+          path: Zuno-Launcher/
+          if-no-files-found: error
+          retention-days: 3
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
