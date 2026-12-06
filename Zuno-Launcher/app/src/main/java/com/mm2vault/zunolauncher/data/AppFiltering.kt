@@ -25,3 +25,16 @@ internal fun filterVisibleLauncherApps(
     apps: List<LauncherApp>,
     hiddenPackages: Set<String>
 ): List<LauncherApp> = apps.filterNot { it.packageName in hiddenPackages }
+
+
+/** Returns a stable display-name order for the app drawer. */
+internal fun sortLauncherApps(
+    apps: List<LauncherApp>,
+    descending: Boolean = false
+): List<LauncherApp> {
+    val sorted = apps.sortedWith(
+        compareBy<LauncherApp> { it.label.trim().lowercase(Locale.ROOT) }
+            .thenBy { it.packageName.lowercase(Locale.ROOT) }
+    )
+    return if (descending) sorted.asReversed() else sorted
+}

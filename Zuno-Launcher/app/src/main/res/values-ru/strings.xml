@@ -39,4 +39,9 @@
     <string name="app_info">Сведения о приложении</string>
     <string name="hide_app">Скрыть в Zuno</string>
     <string name="uninstall_app">Удалить приложение</string>
+    <string name="home_grid">Столбцы главного экрана</string>
+    <string name="columns_count">Столбцов: %1$d</string>
+    <string name="sort_apps">Сортировка</string>
+    <string name="sort_a_z">А–Я</string>
+    <string name="sort_z_a">Я–А</string>
 </resources>

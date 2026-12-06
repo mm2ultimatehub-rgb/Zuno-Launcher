@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0 — Adaptive layout and app drawer controls
+
+- Fixed the Turkish `hide_app` string that blocked Android resource compilation.
+- Added persistent 3, 4 or 5-column home screen layouts.
+- Added persistent A–Z / Z–A app drawer sorting.
+- Added a settings shortcut directly inside the app drawer.
+- Added unit tests for app sorting.
+
+
 ## 0.8.0 — App action menu and launcher controls
 
 - Long-press an app in the drawer to open a contextual action sheet.

@@ -47,4 +47,20 @@ class AppFilteringTest {
     fun blankSearchReturnsAllAppsInOriginalOrder() {
         assertEquals(apps, filterLauncherApps(apps, "  ", false, emptySet()))
     }
+
+    @Test
+    fun sortLauncherAppsOrdersByLabelAscending() {
+        assertEquals(
+            listOf("com.example.camera", "com.example.notes", "com.example.music"),
+            sortLauncherApps(apps).map { it.packageName }
+        )
+    }
+
+    @Test
+    fun sortLauncherAppsCanReverseLabelOrder() {
+        assertEquals(
+            listOf("com.example.music", "com.example.notes", "com.example.camera"),
+            sortLauncherApps(apps, descending = true).map { it.packageName }
+        )
+    }
 }

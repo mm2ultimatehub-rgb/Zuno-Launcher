@@ -39,4 +39,9 @@
     <string name="app_info">App information</string>
     <string name="hide_app">Hide in Zuno</string>
     <string name="uninstall_app">Uninstall app</string>
+    <string name="home_grid">Home screen grid</string>
+    <string name="columns_count">%1$d columns</string>
+    <string name="sort_apps">Sort</string>
+    <string name="sort_a_z">A–Z</string>
+    <string name="sort_z_a">Z–A</string>
 </resources>

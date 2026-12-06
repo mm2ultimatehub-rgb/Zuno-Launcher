@@ -37,6 +37,11 @@
     <string name="add_favorite">Favorilere ekle</string>
     <string name="remove_favorite">Favorilerden çıkar</string>
     <string name="app_info">Uygulama bilgileri</string>
-    <string name="hide_app">Zuno'da gizle</string>
+    <string name="hide_app">Zuno’da gizle</string>
     <string name="uninstall_app">Uygulamayı kaldır</string>
+    <string name="home_grid">Ana ekran sütun sayısı</string>
+    <string name="columns_count">%1$d sütun</string>
+    <string name="sort_apps">Sıralama</string>
+    <string name="sort_a_z">A–Z</string>
+    <string name="sort_z_a">Z–A</string>
 </resources>

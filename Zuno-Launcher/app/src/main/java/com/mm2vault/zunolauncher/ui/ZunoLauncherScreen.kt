@@ -110,6 +110,7 @@ import com.mm2vault.zunolauncher.data.LauncherApp
 import com.mm2vault.zunolauncher.data.HomeWorkspace
 import com.mm2vault.zunolauncher.data.LauncherFolder
 import com.mm2vault.zunolauncher.data.filterLauncherApps
+import com.mm2vault.zunolauncher.data.sortLauncherApps
 import com.mm2vault.zunolauncher.data.filterVisibleLauncherApps
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -159,6 +160,8 @@ fun ZunoLauncherScreen(
         mutableStateOf(preferences.getStringSet(KEY_FAVORITES, null)?.toSet() ?: emptySet())
     }
     var iconScale by remember { mutableFloatStateOf(preferences.getFloat(KEY_ICON_SCALE, 1f)) }
+    var homeGridColumns by remember { mutableStateOf(preferences.getInt(KEY_HOME_GRID_COLUMNS, 4).coerceIn(3, 5)) }
+    var drawerSortDescending by remember { mutableStateOf(preferences.getBoolean(KEY_DRAWER_SORT_DESCENDING, false)) }
     var motionEnabled by remember { mutableStateOf(preferences.getBoolean(KEY_MOTION, true)) }
     var accentIndex by remember { mutableStateOf(preferences.getInt(KEY_ACCENT, 0).coerceIn(0, Accents.lastIndex)) }
     var currentHomePage by remember { mutableStateOf(preferences.getInt(KEY_CURRENT_HOME_PAGE, 0).coerceIn(0, HomeWorkspace.PAGE_COUNT - 1)) }
@@ -198,6 +201,12 @@ fun ZunoLauncherScreen(
     }
     LaunchedEffect(iconScale) {
         preferences.edit().putFloat(KEY_ICON_SCALE, iconScale).apply()
+    }
+    LaunchedEffect(homeGridColumns) {
+        preferences.edit().putInt(KEY_HOME_GRID_COLUMNS, homeGridColumns.coerceIn(3, 5)).apply()
+    }
+    LaunchedEffect(drawerSortDescending) {
+        preferences.edit().putBoolean(KEY_DRAWER_SORT_DESCENDING, drawerSortDescending).apply()
     }
     LaunchedEffect(motionEnabled) {
         preferences.edit().putBoolean(KEY_MOTION, motionEnabled).apply()
@@ -335,6 +344,9 @@ fun ZunoLauncherScreen(
                     query = searchQuery,
                     accent = accent,
                     motionEnabled = motionEnabled,
+                    sortDescending = drawerSortDescending,
+                    onSortDescendingChange = { drawerSortDescending = it },
+                    onOpenSettings = { settingsOpen = true },
                     onQueryChange = { searchQuery = it },
                     onBack = { drawerOpen = false; searchQuery = "" },
                     onLaunch = onLaunchApp,
@@ -347,6 +359,7 @@ fun ZunoLauncherScreen(
                     pageCount = HomeWorkspace.PAGE_COUNT,
                     accent = accent,
                     iconScale = iconScale,
+                    gridColumns = homeGridColumns,
                     motionEnabled = motionEnabled,
                     onOpenDrawer = { searchQuery = ""; drawerOpen = true },
                     onOpenSettings = { settingsOpen = true },
@@ -397,6 +410,8 @@ fun ZunoLauncherScreen(
             LauncherSettingsSheet(
                 iconScale = iconScale,
                 onIconScaleChange = { iconScale = it },
+                homeGridColumns = homeGridColumns,
+                onHomeGridColumnsChange = { homeGridColumns = it.coerceIn(3, 5) },
                 motionEnabled = motionEnabled,
                 onMotionChange = { motionEnabled = it },
                 accentIndex = accentIndex,
@@ -478,6 +493,7 @@ private fun HomePage(
     pageCount: Int,
     accent: Color,
     iconScale: Float,
+    gridColumns: Int,
     motionEnabled: Boolean,
     onOpenDrawer: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -624,7 +640,7 @@ private fun HomePage(
             }
         } else {
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 72.dp),
+                columns = GridCells.Fixed(gridColumns.coerceIn(3, 5)),
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
@@ -768,6 +784,9 @@ private fun AppDrawer(
     query: String,
     accent: Color,
     motionEnabled: Boolean,
+    sortDescending: Boolean,
+    onSortDescendingChange: (Boolean) -> Unit,
+    onOpenSettings: () -> Unit,
     onQueryChange: (String) -> Unit,
     onBack: () -> Unit,
     onLaunch: (LauncherApp) -> Unit,
@@ -775,8 +794,11 @@ private fun AppDrawer(
 ) {
     val appSnapshot = apps.toList()
     var favoritesOnly by remember { mutableStateOf(false) }
-    val filtered = remember(appSnapshot, query, favorites, favoritesOnly) {
-        filterLauncherApps(appSnapshot, query, favoritesOnly, favorites)
+    val orderedApps = remember(appSnapshot, sortDescending) {
+        sortLauncherApps(appSnapshot, descending = sortDescending)
+    }
+    val filtered = remember(orderedApps, query, favorites, favoritesOnly) {
+        filterLauncherApps(orderedApps, query, favoritesOnly, favorites)
     }
 
     Column(
@@ -792,6 +814,8 @@ private fun AppDrawer(
                 Spacer(Modifier.height(4.dp))
                 Text(stringResource(R.string.apps_count, filtered.size), color = Muted, fontSize = 11.sp, letterSpacing = 0.8.sp)
             }
+            GlassIconButton(Glyph.SETTINGS, accent, stringResource(R.string.open_settings), onOpenSettings)
+            Spacer(Modifier.width(8.dp))
             GlassIconButton(Glyph.CLOSE, accent, stringResource(R.string.close), onBack)
         }
         Spacer(Modifier.height(20.dp))
@@ -807,6 +831,19 @@ private fun AppDrawer(
                 selected = favoritesOnly,
                 onClick = { favoritesOnly = true },
                 label = { Text(stringResource(R.string.favorites), fontSize = 11.sp) }
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.sort_apps), color = Muted, fontSize = 10.sp)
+            FilterChip(
+                selected = !sortDescending,
+                onClick = { onSortDescendingChange(false) },
+                label = { Text(stringResource(R.string.sort_a_z), fontSize = 10.sp) }
+            )
+            FilterChip(
+                selected = sortDescending,
+                onClick = { onSortDescendingChange(true) },
+                label = { Text(stringResource(R.string.sort_z_a), fontSize = 10.sp) }
             )
         }
         Spacer(Modifier.height(12.dp))
@@ -1421,6 +1458,8 @@ private fun GlassSurface(
 private fun LauncherSettingsSheet(
     iconScale: Float,
     onIconScaleChange: (Float) -> Unit,
+    homeGridColumns: Int,
+    onHomeGridColumnsChange: (Int) -> Unit,
     motionEnabled: Boolean,
     onMotionChange: (Boolean) -> Unit,
     accentIndex: Int,
@@ -1457,6 +1496,19 @@ private fun LauncherSettingsSheet(
                     Text("${(iconScale * 100).toInt()}%", color = Accents[accentIndex], fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Slider(value = iconScale, onValueChange = onIconScaleChange, valueRange = 0.82f..1.22f)
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(R.string.home_grid), color = SoftWhite, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    (3..5).forEach { columns ->
+                        FilterChip(
+                            selected = homeGridColumns == columns,
+                            onClick = { onHomeGridColumnsChange(columns) },
+                            label = { Text(stringResource(R.string.columns_count, columns), fontSize = 10.sp) }
+                        )
+                    }
+                }
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1646,5 +1698,7 @@ private const val KEY_HOME_PAGES = "home_pages_v1"
 private const val KEY_HOME_FOLDERS = "home_folders_v1"
 private const val KEY_CURRENT_HOME_PAGE = "current_home_page"
 private const val KEY_ICON_SCALE = "icon_scale"
+private const val KEY_HOME_GRID_COLUMNS = "home_grid_columns_v1"
+private const val KEY_DRAWER_SORT_DESCENDING = "drawer_sort_descending_v1"
 private const val KEY_MOTION = "motion_enabled"
 private const val KEY_ACCENT = "accent_index"

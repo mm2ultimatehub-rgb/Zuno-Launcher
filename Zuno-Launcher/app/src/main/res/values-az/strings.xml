@@ -39,4 +39,9 @@
     <string name="app_info">Tətbiq məlumatları</string>
     <string name="hide_app">Zuno-da gizlət</string>
     <string name="uninstall_app">Tətbiqi sil</string>
+    <string name="home_grid">Əsas ekran sütun sayı</string>
+    <string name="columns_count">%1$d sütun</string>
+    <string name="sort_apps">Sıralama</string>
+    <string name="sort_a_z">A–Z</string>
+    <string name="sort_z_a">Z–A</string>
 </resources>
