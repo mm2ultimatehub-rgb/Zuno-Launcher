@@ -18,4 +18,9 @@
     <string name="hold_to_pin">Sabitlemek veya kaldırmak için uygulamaya basılı tut</string>
     <string name="default_requested">Sistem penceresinden Zuno Launcher seçeneğini seç</string>
     <string name="no_favorites_found">Henüz favori uygulama yok</string>
+    <string name="home_page_title">ANA EKRAN %1$d / %2$d</string>
+    <string name="drag_to_arrange">Sırala · klasör oluşturmak için simgeyi diğerinin üzerine bırak</string>
+    <string name="empty_home_page">Bu sayfa boş. Uygulamaları buraya eklemek için tüm uygulamaları açıp basılı tut.</string>
+    <string name="folder">Klasör</string>
+    <string name="folder_apps_count">Bu klasörde %1$d uygulama</string>
 </resources>
