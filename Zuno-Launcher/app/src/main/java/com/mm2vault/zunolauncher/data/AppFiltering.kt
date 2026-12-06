@@ -18,3 +18,10 @@ internal fun filterLauncherApps(
         matchesSearch && matchesFavoriteFilter
     }
 }
+
+
+/** Removes launcher-hidden apps without uninstalling them or changing system visibility. */
+internal fun filterVisibleLauncherApps(
+    apps: List<LauncherApp>,
+    hiddenPackages: Set<String>
+): List<LauncherApp> = apps.filterNot { it.packageName in hiddenPackages }

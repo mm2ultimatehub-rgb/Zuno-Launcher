@@ -28,4 +28,7 @@
     <string name="cancel">Отмена</string>
     <string name="remove_from_folder">Убрать приложение из папки</string>
     <string name="remove_folder">Убрать папку с главного экрана</string>
+    <string name="hidden_apps">Скрытые приложения</string>
+    <string name="hidden_apps_description">Выберите приложения, которые не будут отображаться в лаунчере</string>
+    <string name="hidden_apps_count">Скрыто: %1$d</string>
 </resources>

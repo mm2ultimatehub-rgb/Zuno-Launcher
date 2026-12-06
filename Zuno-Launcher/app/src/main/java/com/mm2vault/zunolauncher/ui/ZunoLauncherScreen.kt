@@ -50,6 +50,8 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items as listItems
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -106,6 +108,7 @@ import com.mm2vault.zunolauncher.data.LauncherApp
 import com.mm2vault.zunolauncher.data.HomeWorkspace
 import com.mm2vault.zunolauncher.data.LauncherFolder
 import com.mm2vault.zunolauncher.data.filterLauncherApps
+import com.mm2vault.zunolauncher.data.filterVisibleLauncherApps
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -142,11 +145,13 @@ fun ZunoLauncherScreen(
     val context = LocalContext.current
     var drawerOpen by remember { mutableStateOf(false) }
     var settingsOpen by remember { mutableStateOf(false) }
+    var hiddenAppsOpen by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     BackHandler(enabled = drawerOpen) {
         drawerOpen = false
         searchQuery = ""
     }
+    var hiddenPackages by remember { mutableStateOf(preferences.getStringSet(KEY_HIDDEN_APPS, null)?.toSet() ?: emptySet()) }
     var favorites by remember {
         mutableStateOf(preferences.getStringSet(KEY_FAVORITES, null)?.toSet() ?: emptySet())
     }
@@ -185,6 +190,9 @@ fun ZunoLauncherScreen(
             preferences.edit().putStringSet(KEY_FAVORITES, favorites.toSet()).apply()
         }
     }
+    LaunchedEffect(hiddenPackages) {
+        preferences.edit().putStringSet(KEY_HIDDEN_APPS, hiddenPackages.toSet()).apply()
+    }
     LaunchedEffect(iconScale) {
         preferences.edit().putFloat(KEY_ICON_SCALE, iconScale).apply()
     }
@@ -208,6 +216,7 @@ fun ZunoLauncherScreen(
     LaunchedEffect(apps) {
         if (apps.isNotEmpty()) {
             val installed = apps.mapTo(HashSet()) { it.packageName }
+            hiddenPackages = hiddenPackages.intersect(installed)
             if (!workspaceReady) {
                 val legacyFavorites = preferences.getStringSet(KEY_FAVORITES, null)
                     ?.filter { it in installed }
@@ -231,15 +240,19 @@ fun ZunoLauncherScreen(
     }
 
     val appsByPackage = remember(apps) { apps.associateBy { it.packageName } }
-    val homeItems = remember(homePages, homeFolders, appsByPackage, currentHomePage) {
+    val visibleApps = remember(apps, hiddenPackages) {
+        filterVisibleLauncherApps(apps, hiddenPackages)
+    }
+    val homeItems = remember(homePages, homeFolders, appsByPackage, currentHomePage, hiddenPackages) {
         HomeWorkspace.entriesForPage(homePages, currentHomePage).mapNotNull { token ->
             if (token.startsWith(HomeWorkspace.APP_PREFIX)) {
-                appsByPackage[token.removePrefix(HomeWorkspace.APP_PREFIX)]?.let {
+                val packageName = token.removePrefix(HomeWorkspace.APP_PREFIX)
+                if (packageName in hiddenPackages) null else appsByPackage[packageName]?.let {
                     HomeShortcut(token, app = it)
                 }
             } else {
                 val folderId = token.removePrefix(HomeWorkspace.FOLDER_PREFIX)
-                homeFolders.firstOrNull { it.id == folderId }?.let {
+                homeFolders.firstOrNull { it.id == folderId && it.packageNames.any { packageName -> packageName !in hiddenPackages } }?.let {
                     HomeShortcut(token, folder = it)
                 }
             }
@@ -293,7 +306,7 @@ fun ZunoLauncherScreen(
         ) { showDrawer ->
             if (showDrawer) {
                 AppDrawer(
-                    apps = apps,
+                    apps = visibleApps,
                     favorites = favorites,
                     homePackages = homePackages,
                     query = searchQuery,
@@ -331,7 +344,7 @@ fun ZunoLauncherScreen(
         if (openedFolder != null) {
             FolderContentsSheet(
                 folder = openedFolder,
-                apps = openedFolder.packageNames.mapNotNull { appsByPackage[it] },
+                apps = openedFolder.packageNames.filterNot { it in hiddenPackages }.mapNotNull { appsByPackage[it] },
                 accent = accent,
                 motionEnabled = motionEnabled,
                 onLaunch = { app ->
@@ -370,7 +383,28 @@ fun ZunoLauncherScreen(
                 onAccentChange = { accentIndex = it },
                 onSetDefault = onSetDefaultLauncher,
                 onChooseWallpaper = onChooseWallpaper,
+                hiddenAppsCount = hiddenPackages.size,
+                onManageHiddenApps = {
+                    settingsOpen = false
+                    hiddenAppsOpen = true
+                },
                 onDismiss = { settingsOpen = false }
+            )
+        }
+        if (hiddenAppsOpen) {
+            HiddenAppsSheet(
+                apps = apps,
+                hiddenPackages = hiddenPackages,
+                accent = accent,
+                motionEnabled = motionEnabled,
+                onToggleHidden = { app ->
+                    hiddenPackages = if (app.packageName in hiddenPackages) {
+                        hiddenPackages - app.packageName
+                    } else {
+                        hiddenPackages + app.packageName
+                    }
+                },
+                onDismiss = { hiddenAppsOpen = false }
             )
         }
     }
@@ -1332,6 +1366,8 @@ private fun LauncherSettingsSheet(
     onAccentChange: (Int) -> Unit,
     onSetDefault: () -> Unit,
     onChooseWallpaper: () -> Unit,
+    hiddenAppsCount: Int,
+    onManageHiddenApps: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -1385,6 +1421,22 @@ private fun LauncherSettingsSheet(
                 }
             }
 
+            GlassSurface(
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onManageHiddenApps),
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(stringResource(R.string.hidden_apps), color = SoftWhite, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        Text(stringResource(R.string.hidden_apps_description), color = Muted, fontSize = 10.sp)
+                    }
+                    Text(stringResource(R.string.hidden_apps_count, hiddenAppsCount), color = Accents[accentIndex], fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+
             Button(
                 onClick = onSetDefault,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -1400,7 +1452,78 @@ private fun LauncherSettingsSheet(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HiddenAppsSheet(
+    apps: List<LauncherApp>,
+    hiddenPackages: Set<String>,
+    accent: Color,
+    motionEnabled: Boolean,
+    onToggleHidden: (LauncherApp) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var query by remember { mutableStateOf("") }
+    val filteredApps = remember(apps, query) {
+        filterLauncherApps(apps, query, favoritesOnly = false, favoritePackages = emptySet())
+    }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = Color(0xFF111925),
+        contentColor = SoftWhite,
+        dragHandle = {
+            Box(Modifier.padding(top = 12.dp, bottom = 7.dp).size(width = 38.dp, height = 4.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.26f)))
+        }
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 22.dp).padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(13.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.hidden_apps), color = SoftWhite, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.hidden_apps_count, hiddenPackages.size), color = accent, fontSize = 11.sp)
+            }
+            DrawerSearchField(value = query, accent = accent, onValueChange = { query = it })
+            if (filteredApps.isEmpty()) {
+                Box(Modifier.fillMaxWidth().height(100.dp), contentAlignment = Alignment.Center) {
+                    Text(stringResource(R.string.no_apps_found), color = Muted, fontSize = 13.sp)
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listItems(filteredApps, key = { "${it.packageName}/${it.activityName}" }) { app ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth()
+                                .clip(RoundedCornerShape(17.dp))
+                                .background(Color.White.copy(alpha = 0.045f))
+                                .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(17.dp))
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            AppIconImage(app, Modifier.size(42.dp), motionEnabled)
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(app.label, color = SoftWhite, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(app.packageName, color = Muted, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            Switch(
+                                checked = app.packageName in hiddenPackages,
+                                onCheckedChange = { onToggleHidden(app) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 private const val KEY_FAVORITES = "favorite_packages"
+private const val KEY_HIDDEN_APPS = "hidden_packages_v1"
 private const val KEY_HOME_PAGES = "home_pages_v1"
 private const val KEY_HOME_FOLDERS = "home_folders_v1"
 private const val KEY_CURRENT_HOME_PAGE = "current_home_page"

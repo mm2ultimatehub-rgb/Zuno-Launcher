@@ -31,6 +31,19 @@ class AppFilteringTest {
     }
 
     @Test
+    fun hiddenAppsAreExcludedWithoutChangingRemainingOrder() {
+        assertEquals(
+            listOf("com.example.camera", "com.example.notes"),
+            filterVisibleLauncherApps(apps, setOf("com.example.music")).map { it.packageName }
+        )
+    }
+
+    @Test
+    fun emptyHiddenSetKeepsEveryInstalledAppVisible() {
+        assertEquals(apps, filterVisibleLauncherApps(apps, emptySet()))
+    }
+
+    @Test
     fun blankSearchReturnsAllAppsInOriginalOrder() {
         assertEquals(apps, filterLauncherApps(apps, "  ", false, emptySet()))
     }

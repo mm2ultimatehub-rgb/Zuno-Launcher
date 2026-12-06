@@ -28,4 +28,7 @@
     <string name="cancel">Vazgeç</string>
     <string name="remove_from_folder">Uygulamayı klasörden kaldır</string>
     <string name="remove_folder">Klasörü ana ekrandan kaldır</string>
+    <string name="hidden_apps">Gizli uygulamalar</string>
+    <string name="hidden_apps_description">Launcher'da görünmesini istemediğin uygulamaları seç</string>
+    <string name="hidden_apps_count">%1$d gizli</string>
 </resources>

@@ -28,4 +28,7 @@
     <string name="cancel">Ləğv et</string>
     <string name="remove_from_folder">Tətbiqi qovluqdan çıxar</string>
     <string name="remove_folder">Qovluğu əsas ekrandan sil</string>
+    <string name="hidden_apps">Gizli tətbiqlər</string>
+    <string name="hidden_apps_description">Launcher-də görünməsini istəmədiyin tətbiqləri seç</string>
+    <string name="hidden_apps_count">%1$d gizli</string>
 </resources>

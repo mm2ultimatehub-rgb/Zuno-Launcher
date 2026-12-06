@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0 — Hidden app management
+
+- Added a settings screen to hide and restore installed apps inside Zuno Launcher.
+- Hidden apps no longer appear in the app drawer, home shortcuts or folder contents.
+- Hidden apps remain installed and can be restored at any time.
+- Added localized controls and regression tests for visible-app filtering.
+
+
 ## 0.4.0 — Adaptive home workspace
 
 - Replaced the fixed five-icon strip with a responsive, scrollable home-screen grid.

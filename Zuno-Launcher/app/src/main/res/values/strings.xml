@@ -28,4 +28,7 @@
     <string name="cancel">Cancel</string>
     <string name="remove_from_folder">Remove app from folder</string>
     <string name="remove_folder">Remove folder from home screen</string>
+    <string name="hidden_apps">Hidden apps</string>
+    <string name="hidden_apps_description">Choose which apps stay out of your launcher</string>
+    <string name="hidden_apps_count">%1$d hidden</string>
 </resources>
