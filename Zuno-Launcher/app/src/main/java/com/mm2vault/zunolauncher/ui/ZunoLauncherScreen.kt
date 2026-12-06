@@ -338,6 +338,24 @@ fun ZunoLauncherScreen(
                     openedFolderId = null
                     onLaunchApp(app)
                 },
+                onRename = { name ->
+                    homeFolders = HomeWorkspace.renameFolder(homeFolders, openedFolder.id, name)
+                },
+                onRemoveApp = { packageName ->
+                    val result = HomeWorkspace.removeAppFromFolder(
+                        homePages, homeFolders, openedFolder.id, packageName
+                    )
+                    homePages = result.first
+                    homeFolders = result.second
+                },
+                onRemoveFolder = {
+                    val result = HomeWorkspace.removeFolder(
+                        homePages, homeFolders, currentHomePage, openedFolder.id
+                    )
+                    homePages = result.first
+                    homeFolders = result.second
+                    openedFolderId = null
+                },
                 onDismiss = { openedFolderId = null }
             )
         }
@@ -872,8 +890,13 @@ private fun FolderContentsSheet(
     accent: Color,
     motionEnabled: Boolean,
     onLaunch: (LauncherApp) -> Unit,
+    onRename: (String) -> Unit,
+    onRemoveApp: (String) -> Unit,
+    onRemoveFolder: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    var editingName by remember(folder.id) { mutableStateOf(false) }
+    var nameDraft by remember(folder.id, folder.name) { mutableStateOf(folder.name) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = Color(0xFF111925),
@@ -889,31 +912,104 @@ private fun FolderContentsSheet(
             modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(folder.name, color = SoftWhite, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
-                Text(stringResource(R.string.folder_apps_count, apps.size), color = Muted, fontSize = 10.sp)
+            if (editingName) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    GlassSurface(
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        BasicTextField(
+                            value = nameDraft,
+                            onValueChange = { nameDraft = it.take(24) },
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp),
+                            singleLine = true,
+                            textStyle = TextStyle(color = SoftWhite, fontSize = 14.sp)
+                        )
+                    }
+                    TextButton(onClick = {
+                        onRename(nameDraft)
+                        editingName = false
+                    }) { Text(stringResource(R.string.save), color = accent) }
+                    TextButton(onClick = {
+                        nameDraft = folder.name
+                        editingName = false
+                    }) { Text(stringResource(R.string.cancel), color = Muted) }
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(folder.name, color = SoftWhite, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.folder_apps_count, apps.size), color = Muted, fontSize = 10.sp)
+                    }
+                    TextButton(onClick = {
+                        nameDraft = folder.name
+                        editingName = true
+                    }) { Text(stringResource(R.string.folder_rename), color = accent) }
+                }
             }
+
             if (apps.isEmpty()) {
                 Text(stringResource(R.string.no_apps_found), color = Muted, fontSize = 13.sp)
             } else {
                 LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 82.dp),
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp),
+                    columns = GridCells.Adaptive(minSize = 92.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    items(apps, key = { it.packageName }) { app ->
-                        AppDrawerItem(
+                    gridItems(apps, key = { it.packageName }) { app ->
+                        FolderAppTile(
                             app = app,
-                            isPinned = false,
-                            accent = accent,
                             motionEnabled = motionEnabled,
-                            onClick = { onLaunch(app) },
-                            onLongClick = {}
+                            onLaunch = { onLaunch(app) },
+                            onRemove = { onRemoveApp(app.packageName) }
                         )
                     }
                 }
             }
+
+            TextButton(onClick = onRemoveFolder, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.remove_folder), color = Color(0xFFFFA5B5))
+            }
+        }
+    }
+}
+
+@Composable
+private fun FolderAppTile(
+    app: LauncherApp,
+    motionEnabled: Boolean,
+    onLaunch: () -> Unit,
+    onRemove: () -> Unit
+) {
+    val removeLabel = stringResource(R.string.remove_from_folder)
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onLaunch).padding(vertical = 3.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            AppIconImage(app, Modifier.size(54.dp), motionEnabled)
+            Spacer(Modifier.height(7.dp))
+            Text(
+                text = app.label,
+                color = SoftWhite.copy(alpha = 0.94f),
+                fontSize = 10.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
+            )
+        }
+        Box(
+            modifier = Modifier.align(Alignment.TopEnd)
+                .size(22.dp)
+                .clip(CircleShape)
+                .background(Color(0xFF542A36))
+                .border(1.dp, Color.White.copy(alpha = 0.2f), CircleShape)
+                .clickable(onClick = onRemove)
+                .semantics { contentDescription = removeLabel },
+            contentAlignment = Alignment.Center
+        ) {
+            GlyphIcon(Glyph.CLOSE, SoftWhite, Modifier.size(10.dp))
         }
     }
 }

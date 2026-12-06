@@ -23,4 +23,9 @@
     <string name="empty_home_page">This page is empty. Open all apps and hold an app to add it here.</string>
     <string name="folder">Folder</string>
     <string name="folder_apps_count">%1$d apps in this folder</string>
+    <string name="folder_rename">Rename</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="remove_from_folder">Remove app from folder</string>
+    <string name="remove_folder">Remove folder from home screen</string>
 </resources>

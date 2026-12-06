@@ -23,4 +23,9 @@
     <string name="empty_home_page">Bu səhifə boşdur. Tətbiq əlavə etmək üçün bütün tətbiqləri aç və tətbiqin üzərində basılı saxla.</string>
     <string name="folder">Qovluq</string>
     <string name="folder_apps_count">Bu qovluqda %1$d tətbiq</string>
+    <string name="folder_rename">Adını dəyiş</string>
+    <string name="save">Yadda saxla</string>
+    <string name="cancel">Ləğv et</string>
+    <string name="remove_from_folder">Tətbiqi qovluqdan çıxar</string>
+    <string name="remove_folder">Qovluğu əsas ekrandan sil</string>
 </resources>

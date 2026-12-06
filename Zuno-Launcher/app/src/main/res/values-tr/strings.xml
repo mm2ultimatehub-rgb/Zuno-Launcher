@@ -23,4 +23,9 @@
     <string name="empty_home_page">Bu sayfa boş. Uygulamaları buraya eklemek için tüm uygulamaları açıp basılı tut.</string>
     <string name="folder">Klasör</string>
     <string name="folder_apps_count">Bu klasörde %1$d uygulama</string>
+    <string name="folder_rename">Yeniden adlandır</string>
+    <string name="save">Kaydet</string>
+    <string name="cancel">Vazgeç</string>
+    <string name="remove_from_folder">Uygulamayı klasörden kaldır</string>
+    <string name="remove_folder">Klasörü ana ekrandan kaldır</string>
 </resources>

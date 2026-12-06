@@ -141,6 +141,55 @@ object HomeWorkspace {
         return mutable.map { it.toList() } to (folders.filterNot { it.id == folderId } + newFolder)
     }
 
+
+    fun renameFolder(folders: List<LauncherFolder>, folderId: String, newName: String): List<LauncherFolder> {
+        val normalizedName = newName.trim().take(24)
+        if (normalizedName.isBlank()) return folders
+        return folders.map { folder ->
+            if (folder.id == folderId) folder.copy(name = normalizedName) else folder
+        }
+    }
+
+    fun removeAppFromFolder(
+        pages: List<List<String>>,
+        folders: List<LauncherFolder>,
+        folderId: String,
+        packageName: String
+    ): Pair<List<List<String>>, List<LauncherFolder>> {
+        val folder = folders.firstOrNull { it.id == folderId }
+            ?: return normalizedPages(pages) to folders
+        if (packageName !in folder.packageNames) return normalizedPages(pages) to folders
+
+        val remaining = folder.packageNames.filterNot { it == packageName }
+        if (remaining.size < 2) {
+            val mutable = normalizedPages(pages).map { it.toMutableList() }
+            val token = FOLDER_PREFIX + folderId
+            mutable.forEach { page ->
+                val index = page.indexOf(token)
+                if (index >= 0) {
+                    if (remaining.size == 1) page[index] = APP_PREFIX + remaining.single()
+                    else page.removeAt(index)
+                }
+            }
+            return mutable.map { it.toList() } to folders.filterNot { it.id == folderId }
+        }
+
+        val updatedFolders = folders.map { current ->
+            if (current.id == folderId) current.copy(packageNames = remaining) else current
+        }
+        return normalizedPages(pages) to updatedFolders
+    }
+
+    fun removeFolder(
+        pages: List<List<String>>,
+        folders: List<LauncherFolder>,
+        pageIndex: Int,
+        folderId: String
+    ): Pair<List<List<String>>, List<LauncherFolder>> {
+        val updatedPages = removeEntry(pages, pageIndex, FOLDER_PREFIX + folderId)
+        return updatedPages to folders.filterNot { it.id == folderId }
+    }
+
     fun removeMissingApps(
         pages: List<List<String>>,
         folders: List<LauncherFolder>,

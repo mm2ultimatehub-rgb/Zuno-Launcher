@@ -53,6 +53,40 @@ class HomeWorkspaceTest {
     }
 
     @Test
+    fun folderCanBeRenamedAndNameIsTrimmed() {
+        val folders = listOf(LauncherFolder("games", "Folder", listOf("a", "b")))
+        assertEquals("My Games", HomeWorkspace.renameFolder(folders, "games", "  My Games  ").single().name)
+        assertEquals("Folder", HomeWorkspace.renameFolder(folders, "games", "   ").single().name)
+    }
+
+    @Test
+    fun removingOneAppFromTwoAppFolderRestoresTheRemainingShortcut() {
+        val pages = listOf(listOf("folder:games"), emptyList(), emptyList())
+        val folders = listOf(LauncherFolder("games", "Games", listOf("a", "b")))
+        val result = HomeWorkspace.removeAppFromFolder(pages, folders, "games", "a")
+        assertEquals(listOf("app:b"), result.first[0])
+        assertTrue(result.second.isEmpty())
+    }
+
+    @Test
+    fun removingAnAppFromLargerFolderKeepsFolderAndUpdatesContents() {
+        val pages = listOf(listOf("folder:games"), emptyList(), emptyList())
+        val folders = listOf(LauncherFolder("games", "Games", listOf("a", "b", "c")))
+        val result = HomeWorkspace.removeAppFromFolder(pages, folders, "games", "b")
+        assertEquals(listOf("folder:games"), result.first[0])
+        assertEquals(listOf("a", "c"), result.second.single().packageNames)
+    }
+
+    @Test
+    fun removingFolderFromHomeLeavesAppsInstalledAndUnpinned() {
+        val pages = listOf(listOf("folder:games", "app:other"), emptyList(), emptyList())
+        val folders = listOf(LauncherFolder("games", "Games", listOf("a", "b")))
+        val result = HomeWorkspace.removeFolder(pages, folders, 0, "games")
+        assertEquals(listOf("app:other"), result.first[0])
+        assertTrue(result.second.isEmpty())
+    }
+
+    @Test
     fun dragReordersShortcutsWithinPage() {
         val pages = listOf(listOf("app:a", "app:b", "app:c"), emptyList(), emptyList())
         val reordered = HomeWorkspace.moveEntry(pages, 0, "app:a", "app:c")
