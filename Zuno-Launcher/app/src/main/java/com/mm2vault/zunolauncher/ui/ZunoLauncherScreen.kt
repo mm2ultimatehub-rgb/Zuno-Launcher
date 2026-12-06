@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -295,9 +296,6 @@ fun ZunoLauncherScreen(
                     onOpenSettings = { settingsOpen = true },
                     onChooseWallpaper = onChooseWallpaper,
                     onLaunch = onLaunchApp,
-                    onRemoveFromPage = { token ->
-                        homePages = HomeWorkspace.removeEntry(homePages, currentHomePage, token)
-                    },
                     onPageChange = { currentHomePage = it.coerceIn(0, HomeWorkspace.PAGE_COUNT - 1) },
                     onDropOn = dropHomeItem,
                     onReorder = reorderHomeItems,
@@ -349,7 +347,6 @@ private fun HomePage(
     onOpenSettings: () -> Unit,
     onChooseWallpaper: () -> Unit,
     onLaunch: (LauncherApp) -> Unit,
-    onRemoveFromPage: (String) -> Unit,
     onPageChange: (Int) -> Unit,
     onDropOn: (String, String) -> Unit,
     onReorder: (String, String) -> Unit,
@@ -510,7 +507,7 @@ private fun HomePage(
                             .graphicsLayer { scaleX = scale; scaleY = scale }
                             .pointerInput(item.key, pageIndex, items) {
                                 detectDragGesturesAfterLongPress(
-                                    onDragStart = {
+                                    onDragStart = { _ ->
                                         draggingKey = item.key
                                         dragOffset = Offset.Zero
                                     },
@@ -551,8 +548,7 @@ private fun HomePage(
                                 accent = accent,
                                 iconSize = (56 * iconScale).dp,
                                 motionEnabled = motionEnabled,
-                                onClick = { onLaunch(item.app) },
-                                onLongClick = { onRemoveFromPage(item.key) }
+                                onClick = { onLaunch(item.app) }
                             )
                         } else if (item.folder != null) {
                             FolderShortcut(
@@ -801,8 +797,7 @@ private fun AppShortcut(
 private fun FolderShortcut(
     folder: LauncherFolder,
     accent: Color,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit
+    onClick: () -> Unit
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
