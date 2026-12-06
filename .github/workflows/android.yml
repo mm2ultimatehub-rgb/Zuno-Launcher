@@ -46,7 +46,7 @@ jobs:
           set -euo pipefail
           if [ ! -f Zuno-Launcher/app/build.gradle.kts ]; then
             cat .source/part-*.b64 | base64 --decode > "$RUNNER_TEMP/zuno-launcher.tar.zst"
-            echo "838163ccac49a9288e5522bcaaf215d52a3e182d4f402a38ee59c89b27e92bbf  $RUNNER_TEMP/zuno-launcher.tar.zst" | sha256sum --check
+            echo "a67dd77877abf74f671b82cd0a4ae8aad8e2163d20f6296cd95399cce8e9dc73  $RUNNER_TEMP/zuno-launcher.tar.zst" | sha256sum --check
             if ! command -v zstd >/dev/null 2>&1; then
               sudo apt-get update
               sudo apt-get install -y zstd
@@ -58,9 +58,6 @@ jobs:
           fi
           test -f Zuno-Launcher/app/build.gradle.kts
           test -f Zuno-Launcher/app/src/main/AndroidManifest.xml
-
-      - name: Prepare Zuno Launcher 0.2.0 source
-        run: python3 .github/scripts/prepare_android_project.py
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
