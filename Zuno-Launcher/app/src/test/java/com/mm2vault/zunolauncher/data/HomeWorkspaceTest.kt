@@ -33,6 +33,16 @@ class HomeWorkspaceTest {
     }
 
     @Test
+    fun fullPageDoesNotUnpinAppFromAnotherPage() {
+        val pages = listOf(
+            listOf("app:a", "app:b", "app:c", "app:d", "app:e"),
+            listOf("app:f"),
+            emptyList()
+        )
+        assertEquals(pages, HomeWorkspace.toggleApp(pages, 0, "f"))
+    }
+
+    @Test
     fun dragReordersShortcutsWithinPage() {
         val pages = listOf(listOf("app:a", "app:b", "app:c"), emptyList(), emptyList())
         val reordered = HomeWorkspace.moveEntry(pages, 0, "app:a", "app:c")
