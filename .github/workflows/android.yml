@@ -123,7 +123,7 @@ jobs:
               raise SystemExit(f"Compose UI Turkish resource was not found. Cache exists: {cache.exists()}")
 
           patched = 0
-          invalid_escape = re.compile(r"(?<!\\\\)\\\\u(?![0-9A-Fa-f]{4})")
+          invalid_escape = re.compile(r"(?<!\\)\\u(?![0-9A-Fa-f]{4})")
           for path in candidates:
               text = path.read_text(encoding="utf-8")
               matches = list(invalid_escape.finditer(text))
@@ -131,9 +131,9 @@ jobs:
                   print(f"No malformed unicode escape in {path}")
                   continue
               for match in matches:
-                  line_number = text.count("\\n", 0, match.start()) + 1
+                  line_number = text.count("\n", 0, match.start()) + 1
                   print(f"Malformed dependency escape at {path}:{line_number}: {text[match.start():match.start()+18]!r}")
-              sanitized = invalid_escape.sub(lambda _: r"\\\\u", text)
+              sanitized = invalid_escape.sub(lambda _: r"\\u", text)
               path.write_text(sanitized, encoding="utf-8")
               patched += len(matches)
               print(f"Escaped {len(matches)} malformed unicode sequence(s) in dependency-only resource: {path}")
