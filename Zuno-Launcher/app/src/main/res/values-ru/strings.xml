@@ -18,4 +18,9 @@
     <string name="hold_to_pin">Удерживайте приложение, чтобы закрепить или убрать его</string>
     <string name="default_requested">Выберите Zuno Launcher в системном окне</string>
     <string name="no_favorites_found">Пока нет избранных приложений</string>
+    <string name="home_page_title">ГЛАВНЫЙ ЭКРАН %1$d / %2$d</string>
+    <string name="drag_to_arrange">Перетащите для сортировки или на приложение для создания папки</string>
+    <string name="empty_home_page">Страница пуста. Откройте список приложений и удерживайте приложение, чтобы добавить его.</string>
+    <string name="folder">Папка</string>
+    <string name="folder_apps_count">Приложений в папке: %1$d</string>
 </resources>
